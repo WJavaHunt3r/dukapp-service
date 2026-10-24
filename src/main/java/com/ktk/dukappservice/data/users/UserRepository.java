@@ -25,6 +25,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByMyShareID(Long id);
 
+    List<User> findBySpouseId(Long spouseId);
+
+    List<User> findByMemberTrue();
+
+    Optional<User> findByAppleSubject(String appleSubject);
+
     Optional<User> findByCalendarToken(String calendarToken);
 
     /** The highest MyShare id within the range, null when there is none. */
@@ -59,6 +65,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
             "AND (:spouseId IS NULL OR u.spouseId = :spouseId) " +
             "AND (:teamId IS NULL OR pt.id = :teamId) " +
             "AND (:churchId IS NULL OR c.id = :churchId) " +
+            "AND (:noChurch = false OR c IS NULL) " +
+            "AND (:filterMember = false OR u.member = :member) " +
             "AND (:kw = '' OR (" +
             "   lower(u.firstname) LIKE lower(concat('%', :kw, '%')) OR " +
             "   lower(u.lastname) LIKE lower(concat('%', :kw, '%')) OR " +
@@ -71,6 +79,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
                     "AND (:spouseId IS NULL OR u.spouseId = :spouseId) " +
                     "AND (:teamId IS NULL OR pt.id = :teamId) " +
                     "AND (:churchId IS NULL OR c.id = :churchId) " +
+            "AND (:noChurch = false OR c IS NULL) " +
+            "AND (:filterMember = false OR u.member = :member) " +
                     "AND (:kw = '' OR (" +
                     "   lower(u.firstname) LIKE lower(concat('%', :kw, '%')) OR " +
                     "   lower(u.lastname) LIKE lower(concat('%', :kw, '%')) OR " +
@@ -81,6 +91,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
             @Param("spouseId") Long spouseId,
             @Param("teamId") Long teamId,
             @Param("churchId") Long churchId,
+            @Param("noChurch") boolean noChurch,
+            @Param("filterMember") boolean filterMember,
+            @Param("member") boolean member,
             @Param("kw") String keyword,
             Pageable pageable);
 }

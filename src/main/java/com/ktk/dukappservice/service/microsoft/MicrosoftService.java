@@ -252,6 +252,49 @@ public class MicrosoftService {
         return text == null ? "" : text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
+    /** Whether the mailbox the mailings are sent from is set. */
+    public boolean isMailingConfigured() {
+        return config.getMailingMail() != null && !config.getMailingMail().isBlank();
+    }
+
+    /** The address the mailings come from; also the visible recipient, the members are in blind copy. */
+    public String getMailingAddress() {
+        return config.getMailingMail();
+    }
+
+    /**
+     * Sends one mailing mail from the mailing mailbox (not the one of the status e-mails) to {@code to} with
+     * {@code bcc} in blind copy, so members never see each other's addresses.
+     */
+    public void sendMailing(String subject, String html, Collection<String> to, Collection<String> bcc) throws Exception {
+        GraphServiceClient graphClient = getGraphClient();
+        Message message = new Message();
+        ItemBody body = new ItemBody();
+        body.setContentType(BodyType.Html);
+        body.setContent(html);
+        message.setBody(body);
+        message.setSubject(subject);
+        message.setToRecipients(recipients(to));
+        message.setBccRecipients(recipients(bcc));
+
+        SendMailPostRequestBody request = new SendMailPostRequestBody();
+        request.setMessage(message);
+        request.setSaveToSentItems(true);
+        graphClient.users().byUserId(config.getMailingMail()).sendMail().post(request);
+    }
+
+    private static LinkedList<Recipient> recipients(Collection<String> addresses) {
+        LinkedList<Recipient> list = new LinkedList<>();
+        for (String address : addresses) {
+            Recipient recipient = new Recipient();
+            EmailAddress emailAddress = new EmailAddress();
+            emailAddress.setAddress(address);
+            recipient.setEmailAddress(emailAddress);
+            list.add(recipient);
+        }
+        return list;
+    }
+
     private void sendEmail(String content, String email, String subject, ArrayList<Attachment> attachmentList) throws Exception {
         GraphServiceClient graphClient = getGraphClient();
 

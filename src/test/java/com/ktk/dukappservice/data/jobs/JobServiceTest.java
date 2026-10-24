@@ -794,4 +794,81 @@ class JobServiceTest {
         assertThat(service.markCloseReminderSent(1L, true)).isFalse();
         assertThat(job.getCloseReminder2SentDateTime()).isNull();
     }
+
+    // ---------------------------------------------------------------- only jobs the user may register for
+
+    private Job jobFor(long id, Gender gender, Integer minAge, Integer maxAge) {
+        Job j = new Job();
+        j.setId(id);
+        j.setJobDateTime(LocalDateTime.now().plusDays(5));
+        j.setGenderRestriction(gender);
+        j.setMinAge(minAge);
+        j.setMaxAge(maxAge);
+        return j;
+    }
+
+    @Test
+    void theEligibleListHidesJobsTheUserCannotRegisterForByAgeAndGender() {
+        User woman = user(30, "Woman", 25, Gender.FEMALE, null);
+        Job open = jobFor(1, null, null, null);
+        Job forMen = jobFor(2, Gender.MALE, null, null);
+        Job forAdults = jobFor(3, null, 30, null);
+        Job forYoung = jobFor(4, null, 12, 36);
+        when(repository.findAll(any(org.springframework.data.jpa.domain.Specification.class), any(org.springframework.data.domain.Sort.class)))
+                .thenReturn(List.of(open, forMen, forAdults, forYoung));
+
+        var page = service.fetchEligible(null, null, null, null, false, null, null, null,
+                org.springframework.data.domain.PageRequest.of(0, 10), List.of(woman));
+
+        assertThat(page.getContent()).extracting(Job::getId).containsExactly(1L, 4L);
+        assertThat(page.getTotalElements()).isEqualTo(2);
+    }
+
+    @Test
+    void aJobThePersonIsRegisteredForStaysEvenIfTheyAreNotEligibleAnymore() {
+        User woman = user(30, "Woman", 25, Gender.FEMALE, null);
+        Job forMen = jobFor(2, Gender.MALE, null, null);
+        when(repository.findAll(any(org.springframework.data.jpa.domain.Specification.class), any(org.springframework.data.domain.Sort.class)))
+                .thenReturn(List.of(forMen));
+        JobRegistration registration = new JobRegistration();
+        registration.setJob(forMen);
+        registration.setUser(woman);
+        registration.setStatus(JobRegistrationStatus.REGISTERED);
+        when(registrations.findByJobsAndUser(any(), eq(30L))).thenReturn(List.of(registration));
+
+        var page = service.fetchEligible(null, null, null, null, false, null, null, null,
+                org.springframework.data.domain.PageRequest.of(0, 10), List.of(woman));
+
+        assertThat(page.getContent()).extracting(Job::getId).containsExactly(2L);
+    }
+
+    @Test
+    void aParentSeesJobsOnlyTheirChildMayRegisterFor() {
+        User parent = user(40, "Parent", 45, Gender.MALE, 7L);
+        User child = user(41, "Child", 13, Gender.FEMALE, 7L);
+        Job forKids = jobFor(5, null, 10, 15);
+        when(repository.findAll(any(org.springframework.data.jpa.domain.Specification.class), any(org.springframework.data.domain.Sort.class)))
+                .thenReturn(List.of(forKids));
+        when(userService.findFamily(7L, 40L)).thenReturn(List.of(child));
+
+        List<User> people = service.peopleActingFor(parent);
+        var page = service.fetchEligible(null, null, null, null, false, null, null, null,
+                org.springframework.data.domain.PageRequest.of(0, 10), people);
+
+        assertThat(people).extracting(User::getId).containsExactly(40L, 41L);
+        assertThat(page.getContent()).extracting(Job::getId).containsExactly(5L);
+    }
+
+    @Test
+    void theEligiblePageIsCutOutOfTheMatchingJobs() {
+        User man = user(50, "Man", 30, Gender.MALE, null);
+        when(repository.findAll(any(org.springframework.data.jpa.domain.Specification.class), any(org.springframework.data.domain.Sort.class)))
+                .thenReturn(List.of(jobFor(1, null, null, null), jobFor(2, null, null, null), jobFor(3, null, null, null)));
+
+        var second = service.fetchEligible(null, null, null, null, false, null, null, null,
+                org.springframework.data.domain.PageRequest.of(1, 2), List.of(man));
+
+        assertThat(second.getContent()).extracting(Job::getId).containsExactly(3L);
+        assertThat(second.getTotalElements()).isEqualTo(3);
+    }
 }

@@ -58,6 +58,9 @@ public class UserDto {
 
     private Long bufeId;
 
+    /** Member of the community (gets the mailings). Null in requests that don't mention it, so it is left as it is. */
+    private Boolean member;
+
     private double points;
 
     /** Read-only (not copied back in UserMapper.dtoToEntity). Users without a church only get the balance and profile. */

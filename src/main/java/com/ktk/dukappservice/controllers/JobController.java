@@ -88,10 +88,15 @@ public class JobController {
                                      @RequestParam(value = "dateFrom", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
                                      @RequestParam(value = "dateTo", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,
                                      @RequestParam(value = "searchText", required = false) String searchText,
+                                     @RequestParam(value = "eligibleOnly", required = false, defaultValue = "false") boolean eligibleOnly,
                                      @AuthenticationPrincipal UserDetails userDetails,
                                      @PageableDefault(sort = "jobDateTime") Pageable pageable) {
         User user = userService.getCurrentUser(userDetails);
-        Page<Job> jobs = jobService.fetchByQuery(status, responsibleId, employerId, registeredUserId, openOnly, dateFrom, dateTo, searchText, pageable);
+        // eligibleOnly: just the jobs the user (or their spouse / children) may register for by age and gender
+        Page<Job> jobs = eligibleOnly
+                ? jobService.fetchEligible(status, responsibleId, employerId, registeredUserId, openOnly, dateFrom, dateTo, searchText, pageable,
+                        jobService.peopleActingFor(user))
+                : jobService.fetchByQuery(status, responsibleId, employerId, registeredUserId, openOnly, dateFrom, dateTo, searchText, pageable);
         List<Long> ids = jobs.getContent().stream().map(Job::getId).toList();
         Map<Long, JobCounts> counts = jobService.countsFor(ids);
         Map<Long, JobRegistrationStatus> mine = jobService.statusesForUser(ids, user.getId());

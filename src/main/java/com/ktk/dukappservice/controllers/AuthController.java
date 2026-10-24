@@ -50,13 +50,18 @@ public class AuthController {
     private final GoogleIdTokenVerifier googleIdTokenVerifier;
     private final AppRoleService appRoleService;
     private final AuditLogService auditLogService;
+    private final AppleIdTokenVerifier appleIdTokenVerifier;
+    private final AppleAuthService appleAuthService;
 
     public AuthController(AuthenticationManager authenticationManager,
                           UserService userService,
                           MicrosoftService microsoftService,
                           JwtUtils jwtUtils,
                           BookingJwtUtils bookingJwtUtils, PasswordEncoder passwordEncoder, DukAppDetailsManager detailsManager, RefreshTokenService refreshTokenService,
-                          @Value("${google.app.clientIds}") List<String> googleClientIds, AppRoleService appRoleService, AuditLogService auditLogService) {
+                          @Value("${google.app.clientIds}") List<String> googleClientIds, AppRoleService appRoleService, AuditLogService auditLogService,
+                          AppleIdTokenVerifier appleIdTokenVerifier, AppleAuthService appleAuthService) {
+        this.appleIdTokenVerifier = appleIdTokenVerifier;
+        this.appleAuthService = appleAuthService;
         this.appRoleService = appRoleService;
         this.auditLogService = auditLogService;
         this.authenticationManager = authenticationManager;
@@ -255,10 +260,14 @@ public class AuthController {
                     newUser.setUsername(finalUsername);
                     newUser.setPassword(passwordEncoder.encode(UUID.randomUUID().toString())); // Random pass
                     newUser.setRoles(new HashSet<>(Set.of(appRoleService.getDefaultRole())));
+                    newUser.setChangedPassword(true); // there is no password to change, see markSignedInWithoutPassword
                     User saved = userService.saveNewUser(newUser);
                     auditLogService.recordAs(saved.getUsername(), AuditAction.REGISTER, "User", saved.getId(), Map.of("method", "google"));
                     return saved;
                 });
+                if (markSignedInWithoutPassword(user)) {
+                    userService.save(user);
+                }
                 auditLogService.recordAs(user.getUsername(), AuditAction.LOGIN, null, null, Map.of("method", "google"));
 
                 // 3. Generate YOUR app's JWT
@@ -287,6 +296,91 @@ public class AuthController {
         return message.length() <= 400 ? message : message.substring(0, 400);
     }
 
+    /**
+     * "Sign in with Apple" from the iOS app. The identity token is checked against Apple's keys. Users are found by their
+     * Apple id; a first-time Apple user whose verified, non-relay e-mail address belongs to an existing account is linked
+     * to it, otherwise a new account is created (the name comes from the app, Apple's token doesn't carry it).
+     */
+    @PostMapping("/apple")
+    public ResponseEntity<?> appleLogin(@RequestBody AppleLoginDto payload) {
+        AppleIdTokenVerifier.AppleIdentity identity;
+        try {
+            identity = appleIdTokenVerifier.verify(payload.getIdentityToken());
+        } catch (Exception e) {
+            LOG.warn("Apple identity token rejected: {}", e.getMessage());
+            auditLogService.recordAs(null, AuditAction.LOGIN_FAILED, null, null,
+                    Map.of("method", "apple", "reason", e.getClass().getSimpleName()));
+            return ResponseEntity.status(401).body("Invalid Apple Token");
+        }
+        try {
+            User user = userService.findByAppleSubject(identity.subject()).orElse(null);
+            if (user == null && identity.email() != null && identity.emailVerified() && !identity.privateEmail()) {
+                user = userService.findByEmail(identity.email()).map(existing -> {
+                    existing.setAppleSubject(identity.subject());
+                    return userService.save(existing);
+                }).orElse(null);
+            }
+            if (user == null) {
+                user = createAppleUser(identity, payload);
+                auditLogService.recordAs(user.getUsername(), AuditAction.REGISTER, "User", user.getId(), Map.of("method", "apple"));
+            }
+            // Apple proved who this is: never send them to a "choose a password" screen (also for an account that was linked)
+            if (markSignedInWithoutPassword(user)) {
+                user = userService.save(user);
+            }
+            // Keep Apple's refresh token, so it can be revoked when the account is deleted; a sign-in works without it
+            String code = payload.getAuthorizationCode();
+            if (appleAuthService.isConfigured() && code != null && !code.isBlank()) {
+                final User signedIn = user;
+                appleAuthService.exchangeAuthorizationCode(code).ifPresent(token -> {
+                    signedIn.setAppleRefreshToken(token);
+                    userService.save(signedIn);
+                });
+            }
+            auditLogService.recordAs(user.getUsername(), AuditAction.LOGIN, null, null, Map.of("method", "apple"));
+            String jwt = jwtUtils.generateToken(user.getUsername());
+            RefreshToken refreshToken = refreshTokenService.createRefreshToken(user.getUsername());
+            return ResponseEntity.ok(jwtResponse(jwt, refreshToken, user));
+        } catch (Exception e) {
+            LOG.error("Apple sign-in failed after the token was verified", e);
+            auditLogService.recordAs(null, AuditAction.LOGIN_FAILED, null, null,
+                    Map.of("method", "apple", "reason", e.getClass().getSimpleName(), "cause", rootCauseMessage(e)));
+            return ResponseEntity.status(500).body("Apple sign-in failed on the server: " + e.getClass().getSimpleName());
+        }
+    }
+
+    private User createAppleUser(AppleIdTokenVerifier.AppleIdentity identity, AppleLoginDto payload) {
+        String given = blankToNull(payload.getGivenName());
+        String family = blankToNull(payload.getFamilyName());
+        ResolvedName name = new ResolvedName(nameOrPlaceholder(given), nameOrPlaceholder(family));
+        String email = identity.email();
+
+        User newUser = new User();
+        newUser.setEmail(email);
+        newUser.setFirstname(name.firstname());
+        newUser.setLastname(name.lastname());
+        newUser.setAppleSubject(identity.subject());
+        // Same way as with Google: a username from the name, or from the address when Apple gave no name; never from a placeholder
+        String baseUsername = name.complete()
+                ? normalizeUsername(name.lastname(), name.firstname())
+                : normalizeUsername(email == null ? "" : email.substring(0, Math.max(email.indexOf('@'), 0)), "");
+        if (baseUsername.isEmpty()) {
+            baseUsername = "user";
+        }
+        baseUsername = baseUsername.substring(0, Math.min(baseUsername.length(), 25)); // USERNAME is max 30
+        String finalUsername = baseUsername;
+        int counter = 1;
+        while (userService.findByUsername(finalUsername).isPresent()) {
+            finalUsername = baseUsername + counter;
+            counter++;
+        }
+        newUser.setUsername(finalUsername);
+        newUser.setPassword(passwordEncoder.encode(UUID.randomUUID().toString())); // Random pass
+        newUser.setRoles(new HashSet<>(Set.of(appRoleService.getDefaultRole())));
+        newUser.setChangedPassword(true); // there is no password to change, see markSignedInWithoutPassword
+        return userService.saveNewUser(newUser);
+    }
+
     @PostMapping("/refreshtoken")
     public ResponseEntity<?> refreshtoken(@RequestBody TokenRefreshRequest request) {
         String requestRefreshToken = request.refreshToken();
@@ -299,6 +393,19 @@ public class AuthController {
                     return ResponseEntity.ok(new TokenRefreshResponse(token, requestRefreshToken));
                 })
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Refresh token is not in database!"));
+    }
+
+    /**
+     * A sign-in with Apple or Google proves who the user is, so there is no password they could be asked to set: the app
+     * sends users whose {@code changedPassword} is false to a "choose a new password" screen (meant for accounts created
+     * with a temporary password), and App Review rejects that after Sign in with Apple. Returns whether the flag changed.
+     */
+    static boolean markSignedInWithoutPassword(User user) {
+        if (user.isChangedPassword()) {
+            return false;
+        }
+        user.setChangedPassword(true);
+        return true;
     }
 
     private JwtResponse jwtResponse(String jwt, RefreshToken refreshToken, User user) {

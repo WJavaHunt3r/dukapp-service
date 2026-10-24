@@ -4,25 +4,32 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="e2a6a1b6-a161-44aa-b303-d4d8c9265d29" name="Default Changelist" comment="Havi OnTrack lokal">
+    <list default="true" id="e2a6a1b6-a161-44aa-b303-d4d8c9265d29" name="Default Changelist" comment="job chat">
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources.local.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/dataSources.local.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/CLAUDE.md" beforeDir="false" afterPath="$PROJECT_DIR$/CLAUDE.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/pom.xml" beforeDir="false" afterPath="$PROJECT_DIR$/pom.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/config/MicrosoftConfig.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/config/MicrosoftConfig.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/controllers/AuthController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/controllers/AuthController.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/controllers/JobController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/controllers/JobController.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/controllers/NotificationController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/controllers/NotificationController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/controllers/RoundController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/controllers/RoundController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/controllers/UserComboController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/controllers/UserComboController.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/controllers/UserController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/controllers/UserController.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/jobregistrations/JobRegistrationRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/jobregistrations/JobRegistrationRepository.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/jobregistrations/JobRegistrationService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/jobregistrations/JobRegistrationService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/auditlog/AuditEntityListener.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/auditlog/AuditEntityListener.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/camps/CampRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/camps/CampRepository.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/jobs/JobService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/jobs/JobService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/notifications/DeviceTokenRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/notifications/DeviceTokenRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/rounds/RoundRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/rounds/RoundRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/rounds/RoundService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/rounds/RoundService.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/users/User.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/users/User.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/users/UserRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/users/UserRepository.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/users/UserService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/users/UserService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/security/DukAppSecurityConfig.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/security/DukAppSecurityConfig.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/service/notifications/NotificationTexts.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/service/notifications/NotificationTexts.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/service/notifications/PushNotificationService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/service/notifications/PushNotificationService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/dto/UserDto.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/dto/UserDto.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/enums/Permission.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/enums/Permission.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/mapper/UserComboMapper.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/mapper/UserComboMapper.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/mapper/UserMapper.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/mapper/UserMapper.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/service/microsoft/MicrosoftService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/service/microsoft/MicrosoftService.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/resources/application.properties" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/application.properties" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/test/java/com/ktk/dukappservice/data/jobs/JobServiceTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/java/com/ktk/dukappservice/data/jobs/JobServiceTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/test/java/com/ktk/dukappservice/service/notifications/PushNotificationServiceTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/java/com/ktk/dukappservice/service/notifications/PushNotificationServiceTest.java" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -107,32 +114,32 @@
     </option>
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
   </component>
-  <component name="GitHubPullRequestSearchHistory"><![CDATA[{
-  "history": [
+  <component name="GitHubPullRequestSearchHistory">{
+  &quot;history&quot;: [
     {
-      "assignee": "WJavaHunt3r"
+      &quot;assignee&quot;: &quot;WJavaHunt3r&quot;
     }
   ],
-  "lastFilter": {
-    "assignee": "WJavaHunt3r"
+  &quot;lastFilter&quot;: {
+    &quot;assignee&quot;: &quot;WJavaHunt3r&quot;
   }
-}]]></component>
-  <component name="GithubPullRequestsUISettings"><![CDATA[{
-  "selectedUrlAndAccountId": {
-    "url": "https://github.com/WJavaHunt3r/dukapp-service.git",
-    "accountId": "6feb263b-b756-4c41-936e-cd2ab539963d"
+}</component>
+  <component name="GithubPullRequestsUISettings">{
+  &quot;selectedUrlAndAccountId&quot;: {
+    &quot;url&quot;: &quot;https://github.com/WJavaHunt3r/dukapp-service.git&quot;,
+    &quot;accountId&quot;: &quot;6feb263b-b756-4c41-936e-cd2ab539963d&quot;
   },
-  "recentNewPullRequestHead": {
-    "server": {
-      "useHttp": false,
-      "host": "github.com",
-      "port": null,
-      "suffix": null
+  &quot;recentNewPullRequestHead&quot;: {
+    &quot;server&quot;: {
+      &quot;useHttp&quot;: false,
+      &quot;host&quot;: &quot;github.com&quot;,
+      &quot;port&quot;: null,
+      &quot;suffix&quot;: null
     },
-    "owner": "WJavaHunt3r",
-    "repository": "dukapp-service"
+    &quot;owner&quot;: &quot;WJavaHunt3r&quot;,
+    &quot;repository&quot;: &quot;dukapp-service&quot;
   }
-}]]></component>
+}</component>
   <component name="MavenImportPreferences">
     <option name="generalSettings">
       <MavenGeneralSettings>
@@ -165,7 +172,8 @@
     "RunOnceActivity.typescript.service.memoryLimit.init": "true",
     "Spring Boot.WorkHuServiceApplication.executor": "Debug",
     "codeWithMe.voiceChat.enabledByDefault": "false",
-    "git-widget-placeholder": "main",
+    "database.data.extractors.current.export.id": "Excel (xlsx)",
+    "git-widget-placeholder": "cloudflare-streams",
     "kotlin-language-version-configured": "true",
     "nodejs_package_manager_path": "npm",
     "project.structure.last.edited": "Project",
@@ -190,19 +198,19 @@
       <command value="mvn -v" />
     </option>
   </component>
-  <component name="RunManager" selected="Spring Boot.WorkHuServiceApplication">
-    <configuration name="Unnamed" type="Application" factoryName="Application" nameIsGenerated="true">
-      <option name="MAIN_CLASS_NAME" value="com.ktk.workhuservice.WorkHuServiceApplication" />
-      <module name="work-hu-service" />
-      <method v="2">
-        <option name="Make" enabled="true" />
-      </method>
-    </configuration>
+  <component name="RunManager">
     <configuration name="WorkHuServiceApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
       <option name="ALTERNATIVE_JRE_PATH" value="temurin-21" />
       <option name="ALTERNATIVE_JRE_PATH_ENABLED" value="true" />
       <envs>
+        <env name="CLOUDFLARE_ACCOUNT_ID" value="9f547ccdadc69763c51acc6d153a98cb" />
+        <env name="CLOUDFLARE_API_TOKEN" value=" ZMhbgi88784chZ0voatdJZ05oFQkpmTCMk4PnR9r" />
+        <env name="CLOUDFLARE_CUSTOMER_CODE" value="customer-f93kwriv1vbexa1v" />
         <env name="FIREBASE_CREDENTIALS_FILE" value="$USER_HOME$/Downloads/dukapp-494509-firebase-adminsdk-fbsvc-7c1eb131d7.json" />
+        <env name="MAILING_MAILBOX" value="info@bcc-ktk.org" />
+        <env name="APPLE_TEAM_ID" value="PDF2843MSN" />
+        <env name="APPLE_KEY_ID" value="43T4X5FHVU" />
+        <env name="APPLE_PRIVATE_KEY_FILE" value="$USER_HOME$/Downloads/AuthKey_43T4X5FHVU.p8" />
       </envs>
       <module name="dukapp-service" />
       <option name="SPRING_BOOT_MAIN_CLASS" value="com.ktk.dukappservice.DukAppServiceApplication" />
@@ -210,10 +218,6 @@
         <option name="Make" enabled="true" />
       </method>
     </configuration>
-    <list>
-      <item itemvalue="Application.Unnamed" />
-      <item itemvalue="Spring Boot.WorkHuServiceApplication" />
-    </list>
   </component>
   <component name="ServiceViewManager">
     <option name="allServicesViewState">
@@ -349,7 +353,8 @@
     <MESSAGE value="Send activities to teams" />
     <MESSAGE value="Spouses" />
     <MESSAGE value="Havi OnTrack lokal" />
-    <option name="LAST_COMMIT_MESSAGE" value="Havi OnTrack lokal" />
+    <MESSAGE value="job chat" />
+    <option name="LAST_COMMIT_MESSAGE" value="job chat" />
   </component>
   <component name="XSLT-Support.FileAssociations.UIState">
     <expand />

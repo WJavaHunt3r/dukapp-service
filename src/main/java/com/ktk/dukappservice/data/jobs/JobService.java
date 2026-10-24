@@ -18,6 +18,7 @@ import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -76,7 +77,53 @@ public class JobService extends BaseService<Job, Long> {
 
     public Page<Job> fetchByQuery(JobStatus status, Long responsibleId, Long employerId, Long registeredUserId, boolean openOnly,
                                   LocalDate dateFrom, LocalDate dateTo, String searchText, Pageable pageable) {
-        Specification<Job> spec = (root, query, cb) -> {
+        return repository.findAll(specification(status, responsibleId, employerId, registeredUserId, openOnly, dateFrom, dateTo, searchText), pageable);
+    }
+
+    /**
+     * Like {@link #fetchByQuery} but only the jobs one of {@code people} may register for by age and gender (the user,
+     * their spouse and children, see {@link #peopleActingFor}), plus any job one of them is already registered for, so a
+     * registration never disappears from the list. The age and gender rules are applied in Java, so the page is cut out
+     * of the matching jobs afterwards.
+     */
+    public Page<Job> fetchEligible(JobStatus status, Long responsibleId, Long employerId, Long registeredUserId, boolean openOnly,
+                                   LocalDate dateFrom, LocalDate dateTo, String searchText, Pageable pageable, List<User> people) {
+        List<Job> all = repository.findAll(
+                specification(status, responsibleId, employerId, registeredUserId, openOnly, dateFrom, dateTo, searchText), pageable.getSort());
+        Set<Long> registered = new HashSet<>();
+        if (!all.isEmpty()) {
+            List<Long> ids = all.stream().map(Job::getId).toList();
+            for (User person : people) {
+                registered.addAll(statusesForUser(ids, person.getId()).keySet());
+            }
+        }
+        List<Job> visible = all.stream()
+                .filter(job -> registered.contains(job.getId()) || people.stream().anyMatch(person -> isEligible(job, person)))
+                .toList();
+        int from = (int) Math.min(pageable.getOffset(), visible.size());
+        int to = Math.min(from + pageable.getPageSize(), visible.size());
+        return new PageImpl<>(visible.subList(from, to), pageable, visible.size());
+    }
+
+    /** The user and everyone they may register besides themselves: their spouse (either record names the other) and children. */
+    public List<User> peopleActingFor(User user) {
+        Map<Long, User> people = new LinkedHashMap<>();
+        people.put(user.getId(), user);
+        if (user.getSpouseId() != null) {
+            userService.findById(user.getSpouseId()).ifPresent(u -> people.putIfAbsent(u.getId(), u));
+        }
+        userService.findBySpouseId(user.getId()).forEach(u -> people.putIfAbsent(u.getId(), u));
+        if (user.getFamilyId() != null) {
+            userService.findFamily(user.getFamilyId(), user.getId()).stream()
+                    .filter(u -> isParentOf(user, u))
+                    .forEach(u -> people.putIfAbsent(u.getId(), u));
+        }
+        return new ArrayList<>(people.values());
+    }
+
+    private Specification<Job> specification(JobStatus status, Long responsibleId, Long employerId, Long registeredUserId, boolean openOnly,
+                                             LocalDate dateFrom, LocalDate dateTo, String searchText) {
+        return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (status != null) {
                 predicates.add(cb.equal(root.get(Job.Fields.status), status));
@@ -113,7 +160,6 @@ public class JobService extends BaseService<Job, Long> {
             }
             return cb.and(predicates.toArray(new Predicate[0]));
         };
-        return repository.findAll(spec, pageable);
     }
 
     public Map<Long, JobCounts> countsFor(Collection<Long> jobIds) {

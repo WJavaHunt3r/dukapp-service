@@ -48,5 +48,13 @@ public enum Permission {
     /** Send one-off push notifications to all users or chosen roles. */
     NOTIFICATION_SEND,
     /** Manage the weekly push notifications and the schedule of the "on track" e-mail. */
-    NOTIFICATION_SCHEDULE_MANAGE
+    NOTIFICATION_SCHEDULE_MANAGE,
+    /** Create, list and delete the Cloudflare live streams (and see their stream keys). */
+    STREAM_MANAGE,
+    /** Send mailings (e-mails) to the members and see the sent ones. */
+    MAILING_SEND,
+    /** See and take part in the reading plan challenge (the card on the Status/Profile page, marking, the ranking). */
+    READING_PLAN,
+    /** Write and manage the articles of the reading plan (extra points). */
+    READING_PLAN_MANAGE
 }

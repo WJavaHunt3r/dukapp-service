@@ -7,7 +7,7 @@
       <schema-mapping />
     </data-source>
     <data-source name="dukapp" uuid="272250b6-42ff-4faf-9b53-69b3983c6bbd">
-      <database-info product="PostgreSQL" version="14.23 (Ubuntu 14.23-0ubuntu0.22.04.1)" jdbc-version="4.2" driver-name="PostgreSQL JDBC Driver" driver-version="42.7.3" dbms="POSTGRES" exact-version="14.23" exact-driver-version="42.7">
+      <database-info product="PostgreSQL" version="14.24 (Ubuntu 14.24-0ubuntu0.22.04.1)" jdbc-version="4.2" driver-name="PostgreSQL JDBC Driver" driver-version="42.7.3" dbms="POSTGRES" exact-version="14.24" exact-driver-version="42.7">
         <identifier-quote-string>&quot;</identifier-quote-string>
       </database-info>
       <case-sensitivity plain-identifiers="lower" quoted-identifiers="exact" />

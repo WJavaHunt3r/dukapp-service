@@ -17,4 +17,7 @@ public class MicrosoftConfig {
     private String siteId;
     private String workUsersId;
     private String myshareMail;
+
+    /** Mailbox (address or user id) the mailings to members are sent from; a different one than {@link #myshareMail}. */
+    private String mailingMail;
 }

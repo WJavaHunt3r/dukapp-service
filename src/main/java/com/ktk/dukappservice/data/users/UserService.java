@@ -48,6 +48,18 @@ public class UserService extends BaseService<User, Long> {
         return save(user);
     }
 
+    public Optional<User> findByAppleSubject(String subject) {
+        return subject == null || subject.isBlank() ? Optional.empty() : userRepository.findByAppleSubject(subject);
+    }
+
+    public List<User> findMembers() {
+        return userRepository.findByMemberTrue();
+    }
+
+    public List<User> findBySpouseId(Long spouseId) {
+        return userRepository.findBySpouseId(spouseId);
+    }
+
     public Optional<User> findByCalendarToken(String token) {
         return token == null || token.isBlank() ? Optional.empty() : userRepository.findByCalendarToken(token);
     }
@@ -87,8 +99,18 @@ public class UserService extends BaseService<User, Long> {
     }
 
     public Page<User> fetchByQuery(Long familyId, Long spouseId, Long teamId, Long churchId, String keyword, Pageable pageable) {
+        return fetchByQuery(familyId, spouseId, teamId, churchId, false, null, keyword, pageable);
+    }
+
+    /**
+     * @param noChurch only users without a church (then {@code churchId} is not used)
+     * @param member   null = members and others, true = members only, false = non-members only
+     */
+    public Page<User> fetchByQuery(Long familyId, Long spouseId, Long teamId, Long churchId, boolean noChurch, Boolean member,
+                                   String keyword, Pageable pageable) {
         String kw = keyword == null || keyword.isBlank() ? "" : keyword.trim();
-        return userRepository.fetchByQuery(familyId, spouseId, teamId, churchId, kw, pageable);
+        return userRepository.fetchByQuery(familyId, spouseId, teamId, noChurch ? null : churchId, noChurch, member != null,
+                member != null && member, kw, pageable);
     }
 
     public Optional<User> findByUsername(String username) {

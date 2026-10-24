@@ -37,8 +37,10 @@ public class UserComboController {
                                       @RequestParam(value = "familyId", required = false) Long familyId,
                                       @RequestParam(value = "churchId", required = false) Long churchId,
                                       @RequestParam(value = "spouseId", required = false) Long spouseId,
+                                      @RequestParam(value = "noChurch", required = false) Boolean noChurch,
+                                      @RequestParam(value = "member", required = false) Boolean member,
                                       @RequestParam(value = "keyword", required = false) String keyword, Pageable pageable) {
-        return ResponseEntity.status(200).body(userService.fetchByQuery(familyId, spouseId, teamId, churchId, keyword, pageable).map(userComboMapper::entityToDto));
+        return ResponseEntity.status(200).body(userService.fetchByQuery(familyId, spouseId, teamId, churchId, Boolean.TRUE.equals(noChurch), member, keyword, pageable).map(userComboMapper::entityToDto));
     }
 
 }

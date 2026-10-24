@@ -37,6 +37,10 @@ public class UserMapper extends BaseMapper<User, UserDto> {
         if (mayChangeFamily) {
             user.setFamilyId(dto.getFamilyId());
             user.setSpouseId(dto.getSpouseId());
+            // Only user managers set it, and an old client that doesn't send it doesn't reset it
+            if (dto.getMember() != null) {
+                user.setMember(dto.getMember());
+            }
         }
 
         return user;

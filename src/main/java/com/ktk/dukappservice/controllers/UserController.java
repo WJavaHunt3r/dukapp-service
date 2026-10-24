@@ -1,14 +1,21 @@
 package com.ktk.dukappservice.controllers;
 
 import com.ktk.dukappservice.data.auditlog.AuditLogService;
+import com.ktk.dukappservice.data.church.Church;
+import com.ktk.dukappservice.data.church.ChurchService;
 import com.ktk.dukappservice.data.paceteam.PaceTeamService;
 import com.ktk.dukappservice.data.paceteamround.PaceTeamRoundService;
 import com.ktk.dukappservice.data.roles.AppRole;
 import com.ktk.dukappservice.data.roles.AppRoleService;
 import com.ktk.dukappservice.data.seasons.SeasonService;
 import com.ktk.dukappservice.service.microsoft.MicrosoftService;
+import com.ktk.dukappservice.security.AppleAuthService;
 import com.ktk.dukappservice.data.users.User;
 import com.ktk.dukappservice.data.users.UserService;
+import com.ktk.dukappservice.data.users.UserAdminService;
+import com.ktk.dukappservice.dto.UserCreateDto;
+import com.ktk.dukappservice.dto.UserChurchDto;
+import com.ktk.dukappservice.dto.UserCreatedDto;
 import com.ktk.dukappservice.dto.UserDto;
 import com.ktk.dukappservice.enums.AuditAction;
 import com.ktk.dukappservice.enums.Permission;
@@ -22,6 +29,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.*;
 
@@ -37,12 +45,18 @@ public class UserController {
     private final AppRoleService appRoleService;
     private final AuditLogService auditLogService;
     private final MicrosoftService microsoftService;
+    private final AppleAuthService appleAuthService;
+    private final UserAdminService userAdminService;
+    private final ChurchService churchService;
 
     /** Who is told when a user asks for their account to be deleted. */
     @Value("${app.accountDeletion.adminEmail:support@bcc-ktk.org}")
     private String accountDeletionAdminEmail;
 
-    public UserController(UserService userService, PaceTeamService paceTeamService, UserMapper modelMapper, SeasonService seasonService, PaceTeamRoundService paceTeamRoundService, UserFamilyImportService userFamilyImportService, AppRoleService appRoleService, AuditLogService auditLogService, MicrosoftService microsoftService) {
+    public UserController(UserService userService, PaceTeamService paceTeamService, UserMapper modelMapper, SeasonService seasonService, PaceTeamRoundService paceTeamRoundService, UserFamilyImportService userFamilyImportService, AppRoleService appRoleService, AuditLogService auditLogService, MicrosoftService microsoftService, AppleAuthService appleAuthService, UserAdminService userAdminService, ChurchService churchService) {
+        this.churchService = churchService;
+        this.userAdminService = userAdminService;
+        this.appleAuthService = appleAuthService;
         this.microsoftService = microsoftService;
         this.appRoleService = appRoleService;
         this.auditLogService = auditLogService;
@@ -105,8 +119,27 @@ public class UserController {
         } catch (Exception e) {
             return ResponseEntity.status(500).body("The request could not be sent. Please e-mail " + accountDeletionAdminEmail + " instead.");
         }
-        auditLogService.record(AuditAction.ACCOUNT_DELETION_REQUEST, "User", user.getId(), null);
+        // Apple wants its sign-in token revoked when the user leaves; best effort, the request itself already went out
+        boolean appleRevoked = appleAuthService.revokeFor(user);
+        auditLogService.record(AuditAction.ACCOUNT_DELETION_REQUEST, "User", user.getId(), Map.of("appleRevoked", appleRevoked));
         return ResponseEntity.ok("Deletion request sent");
+    }
+
+    /**
+     * For an admin who deletes an account by hand: revokes the user's Sign in with Apple token (Apple requires it when an
+     * account is deleted). Does nothing for users who never signed in with Apple or when it was revoked already.
+     */
+    @PostMapping("/{id}/apple-revoke")
+    @PreAuthorize("hasAuthority('USER_MANAGE')")
+    public ResponseEntity<?> revokeApple(@PathVariable Long id) {
+        Optional<User> user = userService.findById(id);
+        if (user.isEmpty()) {
+            return ResponseEntity.status(404).body("User not found");
+        }
+        boolean linked = user.get().getAppleRefreshToken() != null;
+        boolean revoked = appleAuthService.revokeFor(user.get());
+        auditLogService.record(AuditAction.UPDATE, "User", id, Map.of("appleRevoked", revoked));
+        return ResponseEntity.ok(Map.of("linked", linked, "revoked", revoked));
     }
 
     /** The secret of the user's calendar subscription link (created on first use); the client builds the link. */
@@ -136,8 +169,34 @@ public class UserController {
                                       @RequestParam(value = "familyId", required = false) Long familyId,
                                       @RequestParam(value = "churchId", required = false) Long churchId,
                                       @RequestParam(value = "spouseId", required = false) Long spouseId,
+                                      @RequestParam(value = "noChurch", required = false) Boolean noChurch,
+                                      @RequestParam(value = "member", required = false) Boolean member,
                                       @RequestParam(value = "keyword", required = false) String keyword, Pageable pageable) {
-        return ResponseEntity.status(200).body(userService.fetchByQuery(familyId, spouseId, teamId, churchId, keyword, pageable).map(userMapper::entityToDto));
+        return ResponseEntity.status(200).body(userService.fetchByQuery(familyId, spouseId, teamId, churchId, Boolean.TRUE.equals(noChurch), member, keyword, pageable).map(userMapper::entityToDto));
+    }
+
+    /** An admin creates a user; the temporary password is e-mailed to them. */
+    @PostMapping
+    @PreAuthorize("hasAuthority('USER_MANAGE')")
+    public ResponseEntity<?> postUser(@Valid @RequestBody UserCreateDto dto, @AuthenticationPrincipal UserDetails userDetails) {
+        try {
+            UserAdminService.Created created = userAdminService.create(dto, userService.getCurrentUser(userDetails));
+            return ResponseEntity.ok(new UserCreatedDto(userMapper.entityToDto(created.user()), created.emailSent()));
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(e.getReason());
+        }
+    }
+
+    /** Deletes a user without any history; otherwise answers 409 with what stands in the way. */
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('USER_MANAGE')")
+    public ResponseEntity<?> deleteUser(@PathVariable Long id, @AuthenticationPrincipal UserDetails userDetails) {
+        try {
+            userAdminService.delete(id, userService.getCurrentUser(userDetails));
+            return ResponseEntity.ok("Deleted");
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(e.getReason());
+        }
     }
 
     @PutMapping("/{id}")
@@ -168,6 +227,33 @@ public class UserController {
             }
         }
         return ResponseEntity.status(200).body(userMapper.entityToDto(userService.save(entity)));
+    }
+
+    /** Sets the user's church ({@code churchId} null = none: they then only get the balance and the profile). */
+    @PutMapping("/{id}/church")
+    @PreAuthorize("hasAuthority('USER_MANAGE')")
+    public ResponseEntity<?> putUserChurch(@PathVariable Long id, @RequestBody UserChurchDto body) {
+        Optional<User> user = userService.findById(id);
+        if (user.isEmpty()) {
+            return ResponseEntity.status(404).body("User not found");
+        }
+        Church church = null;
+        if (body.churchId() != null) {
+            church = churchService.findById(body.churchId()).orElse(null);
+            if (church == null) {
+                return ResponseEntity.status(400).body("No church with id:" + body.churchId());
+            }
+        }
+        Long before = user.get().getChurch() == null ? null : user.get().getChurch().getId();
+        if (!Objects.equals(before, body.churchId())) {
+            Map<String, Object> details = new LinkedHashMap<>();
+            details.put("user", user.get().getUsername());
+            details.put("churchOld", before);
+            details.put("churchNew", body.churchId());
+            auditLogService.record(AuditAction.UPDATE, "User", id, details);
+            user.get().setChurch(church);
+        }
+        return ResponseEntity.ok(userMapper.entityToDto(userService.save(user.get())));
     }
 
     @PutMapping("/{id}/roles")

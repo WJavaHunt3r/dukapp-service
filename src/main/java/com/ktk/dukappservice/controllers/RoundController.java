@@ -2,11 +2,14 @@ package com.ktk.dukappservice.controllers;
 
 import com.ktk.dukappservice.data.rounds.Round;
 import com.ktk.dukappservice.data.rounds.RoundService;
+import com.ktk.dukappservice.dto.RoundEditDto;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
 
 @RestController
 @RequestMapping("/api/round")
@@ -34,17 +37,24 @@ public class RoundController {
 
     @PostMapping()
     @PreAuthorize("hasAuthority('SEASON_MANAGE')")
-    public ResponseEntity postRound(@Valid @RequestBody Round round) {
-        return ResponseEntity.status(200).body(roundService.save(round));
+    public ResponseEntity<?> postRound(@Valid @RequestBody RoundEditDto dto) {
+        try {
+            Round round = roundService.create(dto);
+            return ResponseEntity.ok(round);
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(e.getReason());
+        }
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('SEASON_MANAGE')")
-    public ResponseEntity putRound(@Valid @RequestBody Round round, @PathVariable Long id) {
-        if (roundService.findById(id).isEmpty() || !round.getId().equals(id)) {
-            return ResponseEntity.status(400).body("Invalid roundId");
+    public ResponseEntity<?> putRound(@Valid @RequestBody RoundEditDto dto, @PathVariable Long id) {
+        try {
+            Round round = roundService.update(id, dto);
+            return ResponseEntity.ok(round);
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(e.getReason());
         }
-        return ResponseEntity.status(200).body(roundService.save(round));
     }
 
     @GetMapping("/currentRound")

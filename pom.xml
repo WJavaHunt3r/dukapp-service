@@ -151,6 +151,12 @@
             <version>9.9.0</version>
         </dependency>
         <!-- Used directly (GoogleCredentials in FirebaseFcmClient); version from google-auth-library-bom -->
+        <!-- Cleans the HTML of mailings to members (see MailingService) -->
+        <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+            <version>1.18.3</version>
+        </dependency>
         <dependency>
             <groupId>com.google.auth</groupId>
             <artifactId>google-auth-library-oauth2-http</artifactId>
@@ -176,6 +182,30 @@
 
     <build>
         <plugins>
+            <!-- The service is built and run on Java 21 only (it does not run on newer versions, and on JDK 23+ Lombok does not
+                 even run during the build). Fail at once with a clear message instead of "cannot find symbol" errors. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <version>3.5.0</version>
+                <executions>
+                    <execution>
+                        <id>require-java-21</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <requireJavaVersion>
+                                    <version>[21,22)</version>
+                                    <message>This project must be built with Java 21 (found Java ${java.specification.version}). Set JAVA_HOME to a JDK 21, for example: export JAVA_HOME=$(/usr/libexec/java_home -v 21). To do that for every Maven run, put that line in ~/.mavenrc.</message>
+                                </requireJavaVersion>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>

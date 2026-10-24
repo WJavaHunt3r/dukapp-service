@@ -28,7 +28,8 @@ import java.util.Set;
 @Setter
 @Entity
 @Table(name = "USERS", indexes = {
-        @Index(name = "idx_username", columnList = "USERNAME", unique = true)
+        @Index(name = "idx_username", columnList = "USERNAME", unique = true),
+        @Index(name = "idx_apple_subject", columnList = "APPLE_SUBJECT", unique = true)
 })
 @FieldNameConstants
 public class User extends BaseEntity<User, Long> {
@@ -129,6 +130,21 @@ public class User extends BaseEntity<User, Long> {
 
     @Column(name = "BUFE_ID")
     private Long bufeId;
+
+    /** Member of the community: gets the mailings sent from the admin menu. False for everybody until set by an admin. */
+    @Column(name = "MEMBER", columnDefinition = "boolean default false")
+    private boolean member;
+
+    /** The stable id Apple gives the user ("sub" of the Sign in with Apple token); null for users who never used it. */
+    @Column(name = "APPLE_SUBJECT", length = 100)
+    private String appleSubject;
+
+    /**
+     * Apple's refresh token for the user's Sign in with Apple, kept only to revoke it when the account is deleted (Apple
+     * requires that). Never sent to clients. Null when the user never used Apple or it was revoked.
+     */
+    @Column(name = "APPLE_REFRESH_TOKEN", length = 512)
+    private String appleRefreshToken;
 
     /** Secret in the user's calendar subscription link (see CalendarController); null until they ask for one. */
     @Column(name = "CALENDAR_TOKEN", length = 64)

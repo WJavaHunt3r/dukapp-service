@@ -24,7 +24,8 @@ public class UserComboMapper extends BaseMapper<User, UserComboDto> {
         dto.setLastname(user.getLastname());
         dto.setAge(user.getAge());
         dto.setId(user.getId());
-        dto.setChurchName(user.getChurch().getChurchName());
+        // Users without a church exist (and can be filtered for); the app expects a text, not null
+        dto.setChurchName(user.getChurch() == null ? "" : user.getChurch().getChurchName());
         dto.setComboText("%s - %d".formatted(user.getFullName(), user.getAge()));
         return dto;
     }
