@@ -4,32 +4,24 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="e2a6a1b6-a161-44aa-b303-d4d8c9265d29" name="Default Changelist" comment="job chat">
-      <change beforePath="$PROJECT_DIR$/.idea/dataSources.local.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/dataSources.local.xml" afterDir="false" />
+    <list default="true" id="e2a6a1b6-a161-44aa-b303-d4d8c9265d29" name="Default Changelist" comment="Stream, user crud, Reading PLan">
+      <change afterPath="$PROJECT_DIR$/scripts/bible/build_bible.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/controllers/BibleController.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/dto/BibleTranslationDto.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/service/bible/BibleTextService.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/resources/bible/elb1905.json.gz" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/resources/bible/kar.json.gz" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/resources/bible/kjv.json.gz" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/resources/bible/luth1912.json.gz" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/resources/bible/nb1930.json.gz" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/resources/bible/translations.json" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/resources/bible/web.json.gz" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/java/com/ktk/dukappservice/controllers/BibleControllerTest.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/java/com/ktk/dukappservice/service/bible/BibleTextServiceTest.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/CLAUDE.md" beforeDir="false" afterPath="$PROJECT_DIR$/CLAUDE.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/pom.xml" beforeDir="false" afterPath="$PROJECT_DIR$/pom.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/config/MicrosoftConfig.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/config/MicrosoftConfig.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/controllers/AuthController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/controllers/AuthController.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/controllers/JobController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/controllers/JobController.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/controllers/RoundController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/controllers/RoundController.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/controllers/UserComboController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/controllers/UserComboController.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/controllers/UserController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/controllers/UserController.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/auditlog/AuditEntityListener.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/auditlog/AuditEntityListener.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/camps/CampRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/camps/CampRepository.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/jobs/JobService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/jobs/JobService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/rounds/RoundRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/rounds/RoundRepository.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/rounds/RoundService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/rounds/RoundService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/users/User.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/users/User.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/users/UserRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/users/UserRepository.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/users/UserService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/users/UserService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/dto/UserDto.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/dto/UserDto.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/enums/Permission.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/enums/Permission.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/mapper/UserComboMapper.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/mapper/UserComboMapper.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/mapper/UserMapper.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/mapper/UserMapper.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/service/microsoft/MicrosoftService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/service/microsoft/MicrosoftService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/resources/application.properties" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/application.properties" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/test/java/com/ktk/dukappservice/data/jobs/JobServiceTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/java/com/ktk/dukappservice/data/jobs/JobServiceTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/users/UserAdminService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ktk/dukappservice/data/users/UserAdminService.java" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -109,7 +101,7 @@
   <component name="Git.Settings">
     <option name="RECENT_BRANCH_BY_REPOSITORY">
       <map>
-        <entry key="$PROJECT_DIR$" value="user-permissions" />
+        <entry key="$PROJECT_DIR$" value="cloudflare-streams" />
       </map>
     </option>
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
@@ -173,7 +165,7 @@
     "Spring Boot.WorkHuServiceApplication.executor": "Debug",
     "codeWithMe.voiceChat.enabledByDefault": "false",
     "database.data.extractors.current.export.id": "Excel (xlsx)",
-    "git-widget-placeholder": "cloudflare-streams",
+    "git-widget-placeholder": "main",
     "kotlin-language-version-configured": "true",
     "nodejs_package_manager_path": "npm",
     "project.structure.last.edited": "Project",

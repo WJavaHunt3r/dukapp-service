@@ -1,0 +1,71 @@
+{
+  "source": "https://github.com/midvash/bible-data/tree/d9fe1779447717bbfcb578e505b893125cad581c",
+  "translations": [
+    {
+      "id": "kar",
+      "shortName": "Károli",
+      "name": "Károli Biblia",
+      "language": "hu",
+      "year": 1908,
+      "license": "public-domain",
+      "licenseNote": "Public domain (Károli Gáspár translation, 1908 revision).",
+      "verses": 31126,
+      "version": "18bfa3971e7f9bdc"
+    },
+    {
+      "id": "web",
+      "shortName": "WEB",
+      "name": "World English Bible",
+      "language": "en",
+      "year": 2000,
+      "license": "public-domain",
+      "licenseNote": "Released into the public domain by Rainbow Missions, Inc.",
+      "verses": 31098,
+      "version": "bd7d929bdf99ef26"
+    },
+    {
+      "id": "kjv",
+      "shortName": "KJV",
+      "name": "King James Version",
+      "language": "en",
+      "year": 1769,
+      "license": "public-domain",
+      "licenseNote": "Public domain worldwide (1611, Oxford 1769 standard text).",
+      "verses": 31102,
+      "version": "d9385477649def48"
+    },
+    {
+      "id": "luth1912",
+      "shortName": "Luther",
+      "name": "Lutherbibel 1912",
+      "language": "de",
+      "year": 1912,
+      "license": "public-domain",
+      "licenseNote": "Public domain (1912 revision of the Luther Bible).",
+      "verses": 31102,
+      "version": "45d78b8fef56f32f"
+    },
+    {
+      "id": "elb1905",
+      "shortName": "Elberfelder",
+      "name": "Elberfelder Bibel 1905",
+      "language": "de",
+      "year": 1905,
+      "license": "public-domain",
+      "licenseNote": "Public domain (1905 unrevised Elberfelder translation).",
+      "verses": 31102,
+      "version": "4711393cd9178d99"
+    },
+    {
+      "id": "nb1930",
+      "shortName": "Norsk",
+      "name": "Norsk Bibel 1930",
+      "language": "nb",
+      "year": 1930,
+      "license": "public-domain",
+      "licenseNote": "Public domain (Norwegian Bokmål 1930 translation).",
+      "verses": 31101,
+      "version": "93188b9aa27109d1"
+    }
+  ]
+}

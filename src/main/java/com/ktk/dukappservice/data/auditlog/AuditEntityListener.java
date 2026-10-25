@@ -1,6 +1,7 @@
 package com.ktk.dukappservice.data.auditlog;
 
 import com.ktk.dukappservice.data.BaseEntity;
+import com.ktk.dukappservice.data.bible.BibleAnnotation;
 import com.ktk.dukappservice.data.notifications.DeviceToken;
 import com.ktk.dukappservice.data.notifications.NotificationSchedule;
 import com.ktk.dukappservice.data.paceteamround.PaceTeamRound;
@@ -42,7 +43,9 @@ public class AuditEntityListener implements PostCommitInsertEventListener, PostC
     /** Bookkeeping and derived statistics that are recalculated constantly. */
     private static final Set<Class<?>> EXCLUDED_ENTITIES = Set.of(
             AuditLog.class, RefreshToken.class, DeviceToken.class, UserStatus.class, UserRound.class,
-            PaceUserRound.class, PaceTeamRound.class, TeamRound.class, ReadingPlanReading.class, ReadingPlanArticleRead.class);
+            PaceUserRound.class, PaceTeamRound.class, TeamRound.class, ReadingPlanReading.class, ReadingPlanArticleRead.class,
+            // personal notes, not for an audit log
+            BibleAnnotation.class);
 
     /** Recalculated fields: an update that only changes these is not logged. */
     private static final Map<Class<?>, Set<String>> DERIVED_FIELDS = Map.of(

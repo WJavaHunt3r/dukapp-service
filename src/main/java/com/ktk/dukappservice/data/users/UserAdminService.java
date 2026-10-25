@@ -44,7 +44,12 @@ public class UserAdminService {
             "DELETE FROM PaceUserRound x WHERE x.user.id = :id",
             "DELETE FROM Goal x WHERE x.user.id = :id",
             "DELETE FROM ReadingPlanReading x WHERE x.user.id = :id",
-            "DELETE FROM ReadingPlanArticleRead x WHERE x.user.id = :id");
+            "DELETE FROM ReadingPlanArticleRead x WHERE x.user.id = :id",
+            "DELETE FROM BibleAnnotation x WHERE x.user.id = :id",
+            // reports first: the user's own, and those on the user's public notes
+            "DELETE FROM ReadingPlanPublicNoteReport x WHERE x.user.id = :id OR x.note.id IN "
+                    + "(SELECT n.id FROM ReadingPlanPublicNote n WHERE n.user.id = :id)",
+            "DELETE FROM ReadingPlanPublicNote x WHERE x.user.id = :id");
 
     static {
         HISTORY.put("transactions", "SELECT COUNT(x) FROM Transaction x WHERE x.createUser.id = :id");
