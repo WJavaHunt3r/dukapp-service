@@ -17,6 +17,8 @@ public enum AuditAction {
     PASSWORD_RESET,
     /** A new random password was e-mailed to the user. */
     PASSWORD_SEND,
+    /** A one-time password reset link was e-mailed (details: who asked, if an admin). */
+    PASSWORD_RESET_LINK,
     /** The roles assigned to a user changed. */
     ROLES_CHANGE,
     /** The permissions of a role changed. */

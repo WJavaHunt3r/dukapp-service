@@ -6,6 +6,7 @@ import com.ktk.dukappservice.data.roles.AppRoleService;
 import com.ktk.dukappservice.data.users.User;
 import com.ktk.dukappservice.data.users.UserService;
 import com.ktk.dukappservice.dto.AppleLoginDto;
+import com.ktk.dukappservice.security.PasswordResetService;
 import com.ktk.dukappservice.security.AppleAuthService;
 import com.ktk.dukappservice.security.AppleIdTokenVerifier;
 import com.ktk.dukappservice.security.BookingJwtUtils;
@@ -48,7 +49,7 @@ class SocialLoginPasswordTest {
     void setUp() {
         controller = new AuthController(mock(AuthenticationManager.class), userService, mock(MicrosoftService.class), jwtUtils,
                 mock(BookingJwtUtils.class), mock(PasswordEncoder.class), mock(DukAppDetailsManager.class), refreshTokens,
-                List.of("client"), roles, mock(AuditLogService.class), appleVerifier, appleAuth);
+                List.of("client"), roles, mock(AuditLogService.class), appleVerifier, appleAuth, mock(PasswordResetService.class));
         AppRole role = new AppRole();
         role.setName(AppRole.DEFAULT);
         when(roles.getDefaultRole()).thenReturn(role);

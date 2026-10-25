@@ -13,6 +13,8 @@ import com.ktk.dukappservice.security.AppleAuthService;
 import com.ktk.dukappservice.data.users.User;
 import com.ktk.dukappservice.data.users.UserService;
 import com.ktk.dukappservice.data.users.UserAdminService;
+import com.ktk.dukappservice.data.users.UserPasswordService;
+import com.ktk.dukappservice.dto.OwnPasswordChangeDto;
 import com.ktk.dukappservice.dto.UserCreateDto;
 import com.ktk.dukappservice.dto.UserChurchDto;
 import com.ktk.dukappservice.dto.UserCreatedDto;
@@ -48,13 +50,15 @@ public class UserController {
     private final AppleAuthService appleAuthService;
     private final UserAdminService userAdminService;
     private final ChurchService churchService;
+    private final UserPasswordService userPasswordService;
 
     /** Who is told when a user asks for their account to be deleted. */
     @Value("${app.accountDeletion.adminEmail:support@bcc-ktk.org}")
     private String accountDeletionAdminEmail;
 
-    public UserController(UserService userService, PaceTeamService paceTeamService, UserMapper modelMapper, SeasonService seasonService, PaceTeamRoundService paceTeamRoundService, UserFamilyImportService userFamilyImportService, AppRoleService appRoleService, AuditLogService auditLogService, MicrosoftService microsoftService, AppleAuthService appleAuthService, UserAdminService userAdminService, ChurchService churchService) {
+    public UserController(UserService userService, PaceTeamService paceTeamService, UserMapper modelMapper, SeasonService seasonService, PaceTeamRoundService paceTeamRoundService, UserFamilyImportService userFamilyImportService, AppRoleService appRoleService, AuditLogService auditLogService, MicrosoftService microsoftService, AppleAuthService appleAuthService, UserAdminService userAdminService, ChurchService churchService, UserPasswordService userPasswordService) {
         this.churchService = churchService;
+        this.userPasswordService = userPasswordService;
         this.userAdminService = userAdminService;
         this.appleAuthService = appleAuthService;
         this.microsoftService = microsoftService;
@@ -140,6 +144,22 @@ public class UserController {
         boolean revoked = appleAuthService.revokeFor(user.get());
         auditLogService.record(AuditAction.UPDATE, "User", id, Map.of("appleRevoked", revoked));
         return ResponseEntity.ok(Map.of("linked", linked, "revoked", revoked));
+    }
+
+    /**
+     * The signed-in user changes their own password; the current one is required (400 when wrong or too short). Every
+     * other device is signed out; the caller's device keeps its refresh token and gets a new access token
+     * ({@code {accessToken}}), since the old one stops working with the change.
+     */
+    @PostMapping("/me/password")
+    public ResponseEntity<?> changeOwnPassword(@RequestBody OwnPasswordChangeDto dto, @AuthenticationPrincipal UserDetails userDetails) {
+        try {
+            String accessToken = userPasswordService.changeOwnPassword(userService.getCurrentUser(userDetails),
+                    dto.getCurrentPassword(), dto.getNewPassword(), dto.getRefreshToken());
+            return ResponseEntity.ok(Map.of("accessToken", accessToken));
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(e.getReason());
+        }
     }
 
     /** The secret of the user's calendar subscription link (created on first use); the client builds the link. */

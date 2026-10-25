@@ -65,4 +65,7 @@ public class UserDto {
 
     /** Read-only (not copied back in UserMapper.dtoToEntity). Users without a church only get the balance and profile. */
     private Long churchId;
+
+    /** Read-only, the name of the user's church (null without one), shown on the profile. */
+    private String churchName;
 }

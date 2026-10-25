@@ -39,6 +39,7 @@ public class UserAdminService {
             "DELETE FROM JobChatMute x WHERE x.user.id = :id",
             "DELETE FROM JobChatMember x WHERE x.user.id = :id",
             "DELETE FROM RefreshToken x WHERE x.user.id = :id",
+            "DELETE FROM PasswordResetToken x WHERE x.user.id = :id",
             "DELETE FROM UserStatus x WHERE x.user.id = :id",
             "DELETE FROM UserRound x WHERE x.user.id = :id",
             "DELETE FROM PaceUserRound x WHERE x.user.id = :id",

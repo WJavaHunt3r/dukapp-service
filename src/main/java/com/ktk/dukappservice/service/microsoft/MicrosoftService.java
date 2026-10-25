@@ -11,6 +11,7 @@ import com.microsoft.aad.msal4j.ClientCredentialParameters;
 import com.microsoft.aad.msal4j.ConfidentialClientApplication;
 import com.microsoft.aad.msal4j.IAuthenticationResult;
 import com.microsoft.graph.models.*;
+import com.microsoft.graph.models.odataerrors.ODataError;
 import com.microsoft.graph.serviceclient.GraphServiceClient;
 import com.microsoft.graph.users.item.sendmail.SendMailPostRequestBody;
 import com.microsoft.kiota.RequestInformation;
@@ -110,7 +111,7 @@ public class MicrosoftService {
                 .info-table tr:last-child td { border-bottom: none; }
                 .label { color: #64748b; font-weight: 500; }
                 .value { font-weight: bold; color: #0f172a; text-align: right; }
-                .copy-text { font-family: 'Courier New', Courier, monospace; background-color: #e2e8f0; padding: 2px 6px; border-radius: 4px; }
+                .copy-text { font-family: 'Courier New', Courier, monospace; background-color: #e2e8f0; padding: 2px 6px; border-radius: 4px; -webkit-user-select: all; user-select: all; }
                 .note { background-color: #fffbebf5; border-left: 4px solid #f59e0b; padding: 12px 15px; border-radius: 0 4px 4px 0; font-size: 13px; color: #78350f; margin: 20px 0; }
                 .footer { margin-top: 30px; padding-top: 15px; border-top: 1px solid #eef2f5; font-size: 13px; color: #94a3b8; }
             </style>
@@ -152,7 +153,7 @@ public class MicrosoftService {
 
                 <div class="footer">
                     Üdvözlettel,<br>
-                    <strong>MyShare csapat</strong>
+                    <strong>DukApp csapat</strong>
                 </div>
             </div>
         </body>
@@ -226,10 +227,38 @@ public class MicrosoftService {
         sendEmail(content, user.getEmail(), "Státusz update", new ArrayList<Attachment>());
     }
 
+    /** The welcome mail of a user created by an admin, with their temporary password (to be changed on first login). */
     public void sendNewPassword(User user, String newPassword) throws Exception {
 
         String content = createPasswordResetMailBody(user, newPassword);
-        sendEmail(content, user.getEmail(), "Új jelszó", new ArrayList<Attachment>());
+        sendEmail(content, user.getEmail(), "DukApp fiók létrehozva", new ArrayList<Attachment>());
+    }
+
+    /** E-mails a one-time link where the user sets a new password ({@code minutes} = how long it works). */
+    public void sendPasswordResetLink(User user, String link, long minutes) throws Exception {
+        String content = String.format("""
+                <!DOCTYPE html>
+                <html>
+                <head><meta charset="UTF-8"></head>
+                <body style="font-family: 'Segoe UI', Arial, sans-serif; background-color: #f4f6f9; margin: 0; padding: 20px; color: #333;">
+                  <div style="max-width: 600px; background-color: #ffffff; border-radius: 8px; margin: 0 auto; padding: 30px;">
+                    <h2 style="color: #0056b3; margin: 0 0 20px; font-size: 22px;">Kedves %s!</h2>
+                    <p>Új jelszó beállítását kérted a DukApp fiókodhoz (felhasználónév: <strong>%s</strong>).
+                    Az alábbi gombbal adhatod meg az új jelszavad. A link %d percig érvényes, és csak egyszer használható.</p>
+                    <p style="text-align: center; margin: 30px 0;">
+                      <a href="%s" style="background-color: #0056b3; color: #ffffff; text-decoration: none; padding: 12px 28px;
+                         font-weight: bold; border-radius: 6px; display: inline-block; font-size: 15px;">Új jelszó beállítása</a>
+                    </p>
+                    <p style="font-size: 13px; color: #64748b;">Ha a gomb nem működik, másold be ezt a címet a böngésződbe:<br>%s</p>
+                    <p style="background-color: #fffbeb; border-left: 4px solid #f59e0b; padding: 12px 15px; font-size: 13px; color: #78350f;">
+                      Ha nem te kérted, nyugodtan hagyd figyelmen kívül ezt a levelet: a jelszavad nem változik.
+                      Az új jelszó beállítása után minden eszközön újra be kell jelentkezni.</p>
+                    <p style="margin-top: 30px; font-size: 13px; color: #94a3b8;">Üdvözlettel,<br><strong>DukApp csapat</strong></p>
+                  </div>
+                </body>
+                </html>
+                """, esc(user.getFullName()), esc(user.getUsername()), minutes, esc(link), esc(link));
+        sendEmail(content, user.getEmail(), "Új jelszó beállítása", new ArrayList<Attachment>());
     }
 
     /** Tells an admin that {@code user} asked to have their account and all their data deleted. */
@@ -322,7 +351,19 @@ public class MicrosoftService {
         request.setMessage(message);
         request.setSaveToSentItems(false);
 
-        graphClient.users().byUserId(config.getMyshareMail()).sendMail().post(request);
+        try {
+            graphClient.users().byUserId(config.getMyshareMail()).sendMail().post(request);
+        } catch (ODataError e) {
+            // Graph's own reason (e.g. ErrorInvalidUser, ErrorAccessDenied) is only in the error object, not in getMessage()
+            throw new IllegalStateException("Graph refused the mail from " + config.getMyshareMail() + ": " + graphReason(e), e);
+        }
+    }
+
+    static String graphReason(ODataError e) {
+        if (e.getError() == null) {
+            return e.getResponseStatusCode() + " " + e.getMessage();
+        }
+        return e.getResponseStatusCode() + " " + e.getError().getCode() + ": " + e.getError().getMessage();
     }
 
 //    private String createStatusMailBody(User user, Integer currentCredit, double currentStatus, Integer creditToBeOnTrack, Round round) {
@@ -346,7 +387,8 @@ public class MicrosoftService {
                 .username-label { font-size: 13px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
                 .username-value { font-size: 16px; font-weight: bold; color: #1e293b; margin-bottom: 15px; }
                 .password-label { font-size: 13px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
-                .password-value { font-family: 'Courier New', Courier, monospace; font-size: 22px; font-weight: bold; color: #2563eb; background-color: #eff6ff; border: 1px dashed #bfdbfe; padding: 10px 15px; border-radius: 6px; display: inline-block; letter-spacing: 1px; }
+                .password-value { font-family: 'Courier New', Courier, monospace; font-size: 22px; font-weight: bold; color: #2563eb; background-color: #eff6ff; border: 1px dashed #bfdbfe; padding: 10px 15px; border-radius: 6px; display: inline-block; letter-spacing: 1px; -webkit-user-select: all; user-select: all; cursor: pointer; }
+                .copy-hint { font-size: 12px; color: #64748b; margin-top: 8px; }
                 .btn-container { text-align: center; margin: 30px 0; }
                 .btn { background-color: #0056b3; color: #ffffff !important; text-decoration: none; padding: 12px 28px; font-weight: bold; border-radius: 6px; display: inline-block; font-size: 15px; }
                 .security-note { background-color: #fffbebf5; border-left: 4px solid #f59e0b; padding: 12px 15px; border-radius: 0 4px 4px 0; font-size: 13px; color: #78350f; margin: 20px 0; }
@@ -359,14 +401,15 @@ public class MicrosoftService {
                     <h2>Kedves %s!</h2>
                 </div>
                 
-                <p>Kérésedre új jelszót generáltunk a fiókodhoz. Az új belépési adataidat alább találod:</p>
+                <p>Létrehoztuk a DukApp fiókodat. A belépési adataidat alább találod:</p>
                 
                 <div class="password-card">
                     <div class="username-label">Felhasználónév</div>
                     <div class="username-value">%s</div>
                     
-                    <div class="password-label">Új jelszó</div>
+                    <div class="password-label">Ideiglenes jelszó</div>
                     <div class="password-value">%s</div>
+                    <div class="copy-hint">Koppints vagy kattints a jelszóra: egyben kijelölődik, és kimásolhatod.</div>
                 </div>
 
                 <div class="btn-container">
@@ -374,12 +417,12 @@ public class MicrosoftService {
                 </div>
 
                 <div class="security-note">
-                    <strong>Biztonsági figyelmeztetés:</strong> Belépés után javasoljuk, hogy az első adandó alkalommal változtasd meg a jelszavadat a profilbeállításoknál!
+                    <strong>Fontos:</strong> az első belépéskor a DukApp kérni fogja, hogy adj meg egy saját jelszót.
                 </div>
 
                 <div class="footer">
                     Üdvözlettel,<br>
-                    <strong>MyShare csapat</strong>
+                    <strong>DukApp csapat</strong>
                 </div>
             </div>
         </body>
@@ -474,7 +517,7 @@ public class MicrosoftService {
 
                 <div class="footer">
                     Üdvözlettel,<br>
-                    <strong>MyShare csapat</strong>
+                    <strong>DukApp csapat</strong>
                 </div>
             </div>
         </body>

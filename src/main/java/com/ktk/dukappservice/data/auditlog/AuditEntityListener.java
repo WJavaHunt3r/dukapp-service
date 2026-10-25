@@ -14,6 +14,7 @@ import com.ktk.dukappservice.data.userrounds.UserRound;
 import com.ktk.dukappservice.data.users.User;
 import com.ktk.dukappservice.data.userstatus.UserStatus;
 import com.ktk.dukappservice.enums.AuditAction;
+import com.ktk.dukappservice.security.PasswordResetToken;
 import com.ktk.dukappservice.security.RefreshToken;
 import jakarta.annotation.PostConstruct;
 import jakarta.persistence.EntityManagerFactory;
@@ -42,7 +43,7 @@ public class AuditEntityListener implements PostCommitInsertEventListener, PostC
 
     /** Bookkeeping and derived statistics that are recalculated constantly. */
     private static final Set<Class<?>> EXCLUDED_ENTITIES = Set.of(
-            AuditLog.class, RefreshToken.class, DeviceToken.class, UserStatus.class, UserRound.class,
+            AuditLog.class, RefreshToken.class, PasswordResetToken.class, DeviceToken.class, UserStatus.class, UserRound.class,
             PaceUserRound.class, PaceTeamRound.class, TeamRound.class, ReadingPlanReading.class, ReadingPlanArticleRead.class,
             // personal notes, not for an audit log
             BibleAnnotation.class);

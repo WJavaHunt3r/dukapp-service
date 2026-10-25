@@ -1,6 +1,8 @@
 package com.ktk.dukappservice.security;
 
+import com.ktk.dukappservice.data.users.User;
 import com.ktk.dukappservice.data.users.UserService;
+import io.jsonwebtoken.Claims;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -13,16 +15,17 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
+import java.util.Optional;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtUtils jwtUtils;
 
-    private final DukAppDetailsManager dukAppDetailsManager;
+    private final UserService userService;
 
-    public JwtAuthenticationFilter(JwtUtils jwtUtils, DukAppDetailsManager dukAppDetailsManager) {
+    public JwtAuthenticationFilter(JwtUtils jwtUtils, UserService userService) {
         this.jwtUtils = jwtUtils;
-        this.dukAppDetailsManager = dukAppDetailsManager;
+        this.userService = userService;
     }
 
     @Override
@@ -30,14 +33,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")) {
-            String token = header.substring(7);
-            if (jwtUtils.validateJwtToken(token)) {
-                String username = jwtUtils.getUsernameFromJwtToken(token);
-                UserDetails userDetails = dukAppDetailsManager.loadUserByUsername(username);
-
-                UsernamePasswordAuthenticationToken authentication =
-                        new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
-                SecurityContextHolder.getContext().setAuthentication(authentication);
+            Claims claims = jwtUtils.parseValidClaims(header.substring(7));
+            if (claims != null) {
+                String username = claims.getSubject();
+                Optional<User> user = userService.findByEmailOrUsername(username, username);
+                // A token older than the last password change no longer counts: changing it signs out every device
+                if (user.isPresent() && !JwtUtils.issuedBefore(claims.getIssuedAt(), user.get().getPasswordChangedAt())) {
+                    UserDetails userDetails = DukAppDetailsManager.toUserDetails(user.get());
+                    UsernamePasswordAuthenticationToken authentication =
+                            new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                }
             }
         }
         filterChain.doFilter(request, response);

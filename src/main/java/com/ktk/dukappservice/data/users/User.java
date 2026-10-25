@@ -1,5 +1,7 @@
 package com.ktk.dukappservice.data.users;
 
+import java.time.Instant;
+
 import com.ktk.dukappservice.data.BaseEntity;
 import com.ktk.dukappservice.data.church.Church;
 import com.ktk.dukappservice.data.paceteam.PaceTeam;
@@ -114,6 +116,13 @@ public class User extends BaseEntity<User, Long> {
 
     @Column(name = "CHANGED_PASSWORD")
     private boolean changedPassword;
+
+    /**
+     * When the password was last changed by the user or through a reset link: access tokens issued earlier are refused
+     * by {@code JwtAuthenticationFilter}, so a change signs the account out everywhere. Null = never.
+     */
+    @Column(name = "PASSWORD_CHANGED_AT")
+    private Instant passwordChangedAt;
 
     @JoinColumn(name = "SPOUSE_ID")
     private Long spouseId;

@@ -52,6 +52,7 @@ public class UserMapper extends BaseMapper<User, UserDto> {
         dto.setPermissions(user.getPermissions());
         dto.setProfileIncomplete(user.isProfileIncomplete());
         dto.setChurchId(user.getChurch() == null ? null : user.getChurch().getId());
+        dto.setChurchName(user.getChurch() == null ? null : user.getChurch().getChurchName());
         return dto;
     }
 }

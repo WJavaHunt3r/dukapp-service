@@ -13,7 +13,6 @@ import com.ktk.dukappservice.dto.*;
 import com.ktk.dukappservice.enums.AuditAction;
 import com.ktk.dukappservice.security.*;
 import com.ktk.dukappservice.service.microsoft.MicrosoftService;
-import com.microsoft.graph.models.odataerrors.ODataError;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -52,6 +51,7 @@ public class AuthController {
     private final AuditLogService auditLogService;
     private final AppleIdTokenVerifier appleIdTokenVerifier;
     private final AppleAuthService appleAuthService;
+    private final PasswordResetService passwordResetService;
 
     public AuthController(AuthenticationManager authenticationManager,
                           UserService userService,
@@ -59,7 +59,9 @@ public class AuthController {
                           JwtUtils jwtUtils,
                           BookingJwtUtils bookingJwtUtils, PasswordEncoder passwordEncoder, DukAppDetailsManager detailsManager, RefreshTokenService refreshTokenService,
                           @Value("${google.app.clientIds}") List<String> googleClientIds, AppRoleService appRoleService, AuditLogService auditLogService,
-                          AppleIdTokenVerifier appleIdTokenVerifier, AppleAuthService appleAuthService) {
+                          AppleIdTokenVerifier appleIdTokenVerifier, AppleAuthService appleAuthService,
+                          PasswordResetService passwordResetService) {
+        this.passwordResetService = passwordResetService;
         this.appleIdTokenVerifier = appleIdTokenVerifier;
         this.appleAuthService = appleAuthService;
         this.appRoleService = appRoleService;
@@ -143,6 +145,11 @@ public class AuthController {
         return ResponseEntity.ok(jwtResponse(jwt, refreshToken, user));
     }
 
+    /**
+     * The forced first change (the app's "choose a new password" screen) for accounts that still have a temporary
+     * password. It asks for no old password, so it is refused once the password was changed: users change it in the
+     * profile then ({@code POST /api/user/me/password}).
+     */
     @PostMapping("/changePassword")
     public ResponseEntity<?> changePassword(@AuthenticationPrincipal UserDetails userDetails, @RequestBody ChangePasswordDto dto) {
         // Lookup by username or email
@@ -151,9 +158,12 @@ public class AuthController {
             return ResponseEntity.status(404).body("User not found");
         }
         User user = userById.get();
-//        if (!passwordEncoder.matches(dto.getOldPassword(), user.getPassword())) {
-//            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Old password incorrect");
-//        }
+        if (user.isChangedPassword()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("The password was changed already; change it in the profile");
+        }
+        if (dto.getNewPassword() == null || dto.getNewPassword().isBlank()) {
+            return ResponseEntity.badRequest().body("The new password is empty");
+        }
 
         user.setPassword(passwordEncoder.encode(dto.getNewPassword()));
         user.setChangedPassword(true);
@@ -163,15 +173,27 @@ public class AuthController {
         return ResponseEntity.ok("Password updated successfully");
     }
 
+    /**
+     * An admin sends the user a one-time link to set a new password (the old password works until the link is used).
+     * 409 when the user has no e-mail address, 502 when the mail could not be sent.
+     */
     @PostMapping("/resetPassword")
     @PreAuthorize("hasAuthority('PASSWORD_RESET')")
-    public ResponseEntity<?> resetPassword(@RequestBody ResetPasswordDto dto) {
-        User targetUser = userService.findById(dto.getUserId()).orElseThrow();
-        String newHash = passwordEncoder.encode(targetUser.getUsername());
-        UserDetails userDetails = detailsManager.loadUserByUsername(targetUser.getUsername());
-        detailsManager.updatePassword(userDetails, newHash);
-        auditLogService.record(AuditAction.PASSWORD_RESET, "User", targetUser.getId(), Map.of("user", targetUser.getUsername()));
-        return ResponseEntity.ok("Password reset successfully");
+    public ResponseEntity<?> resetPassword(@RequestBody ResetPasswordDto dto, @AuthenticationPrincipal UserDetails userDetails) {
+        Optional<User> targetUser = dto.getUserId() == null ? Optional.empty() : userService.findById(dto.getUserId());
+        if (targetUser.isEmpty()) {
+            return ResponseEntity.status(404).body("User not found");
+        }
+        try {
+            passwordResetService.sendResetLink(targetUser.get(), userDetails.getUsername());
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(e.getReason());
+        } catch (Exception e) {
+            LOG.warn("Password reset link for user {} could not be sent", targetUser.get().getId(), e);
+            // Admins only: the reason (e.g. Graph refusing the sender mailbox) helps fixing the mail setup
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body("The e-mail could not be sent: " + e.getMessage());
+        }
+        return ResponseEntity.ok("Reset link sent");
     }
 
     @GetMapping("/bookingToken")
@@ -185,31 +207,38 @@ public class AuthController {
         return ResponseEntity.ok(token);
     }
 
+    /**
+     * "Forgot password" from the login page (kept for older app versions, same as {@code /password-reset/request}): sends
+     * a one-time reset link instead of a new password, and answers the same whether the account exists or not.
+     */
     @PostMapping("/sendNewPassword")
     public ResponseEntity<?> sendNewPassword(@RequestBody SendNewPasswordDto newPasswordDto) {
+        passwordResetService.requestReset(newPasswordDto.getUsername());
+        return ResponseEntity.ok("If the account exists, a reset link was sent to its e-mail address");
+    }
 
-        String email = newPasswordDto.getUsername();
-        Optional<User> user = userService.findByUsername(email).or(() -> userService.findByEmail(email));
-        if (user.isEmpty()) {
-            return ResponseEntity.status(400).body("No user with email or username: " + email);
-        }
-        String newPassword = PasswordUtils.generateRandomPassword(10);
-        String encodedPassword = passwordEncoder.encode(newPassword);
-        user.get().setPassword(encodedPassword);
-        user.get().setChangedPassword(false);
-        userService.save(user.get());
-        auditLogService.record(AuditAction.PASSWORD_SEND, "User", user.get().getId(), Map.of("user", user.get().getUsername()));
+    @PostMapping("/password-reset/request")
+    public ResponseEntity<?> requestPasswordReset(@RequestBody SendNewPasswordDto dto) {
+        return sendNewPassword(dto);
+    }
 
+    /** Whether a reset link can still be used: 200, or 410 when it is unknown, used or expired. */
+    @PostMapping("/password-reset/check")
+    public ResponseEntity<?> checkPasswordReset(@RequestBody PasswordResetConfirmDto dto) {
+        return passwordResetService.isValid(dto.getToken())
+                ? ResponseEntity.ok("Valid")
+                : ResponseEntity.status(HttpStatus.GONE).body("The link is invalid or has expired");
+    }
+
+    /** Sets the new password with a reset link; signs the account out everywhere. 400 too short, 410 link not usable. */
+    @PostMapping("/password-reset/confirm")
+    public ResponseEntity<?> confirmPasswordReset(@RequestBody PasswordResetConfirmDto dto) {
         try {
-            microsoftService.sendNewPassword(user.get(), newPassword);
-        } catch (Exception e) {
-            if (e instanceof ODataError) {
-                Objects.requireNonNull(((ODataError) e).getError()).getCode();
-                ((ODataError) e).getError().getMessage();
-            }
-            return ResponseEntity.status(500).body(e.toString());
+            passwordResetService.confirm(dto.getToken(), dto.getNewPassword());
+            return ResponseEntity.ok("Password updated");
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(e.getReason());
         }
-        return ResponseEntity.status(200).body("Password reset successful");
     }
 
     @PostMapping("/google")

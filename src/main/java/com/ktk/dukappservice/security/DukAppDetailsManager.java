@@ -57,12 +57,15 @@ public class DukAppDetailsManager implements UserDetailsManager, UserDetailsPass
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        return userService.findByEmailOrUsername(username, username).map(u ->
-                User.withUsername(u.getUsername())
-                        .password(u.getPassword())
-                        .authorities(authoritiesOf(u))
-                        .build()
+        return userService.findByEmailOrUsername(username, username).map(DukAppDetailsManager::toUserDetails
         ).orElseThrow(() -> new UsernameNotFoundException("User does not exist with the given username: " + username));
+    }
+
+    public static UserDetails toUserDetails(com.ktk.dukappservice.data.users.User user) {
+        return User.withUsername(user.getUsername())
+                .password(user.getPassword())
+                .authorities(authoritiesOf(user))
+                .build();
     }
 
     /**
