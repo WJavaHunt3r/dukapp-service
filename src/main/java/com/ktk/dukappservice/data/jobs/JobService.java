@@ -97,12 +97,27 @@ public class JobService extends BaseService<Job, Long> {
                 registered.addAll(statusesForUser(ids, person.getId()).keySet());
             }
         }
+        // The signed-in user (first in peopleActingFor) also sees the jobs they run, whatever their age or gender
+        User me = people.isEmpty() ? null : people.get(0);
         List<Job> visible = all.stream()
-                .filter(job -> registered.contains(job.getId()) || people.stream().anyMatch(person -> isEligible(job, person)))
+                .filter(job -> registered.contains(job.getId()) || isOwnJob(job, me)
+                        || people.stream().anyMatch(person -> isEligible(job, person)))
                 .toList();
         int from = (int) Math.min(pageable.getOffset(), visible.size());
         int to = Math.min(from + pageable.getPageSize(), visible.size());
         return new PageImpl<>(visible.subList(from, to), pageable, visible.size());
+    }
+
+    /** The user is the job's employer, responsible person or creator (they need it in the list, e.g. to complete it). */
+    static boolean isOwnJob(Job job, User user) {
+        if (user == null || user.getId() == null) {
+            return false;
+        }
+        return isUser(job.getEmployer(), user) || isUser(job.getResponsible(), user) || isUser(job.getCreateUser(), user);
+    }
+
+    private static boolean isUser(User candidate, User user) {
+        return candidate != null && user.getId().equals(candidate.getId());
     }
 
     /** The user and everyone they may register besides themselves: their spouse (either record names the other) and children. */

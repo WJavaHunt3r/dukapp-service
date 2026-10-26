@@ -860,6 +860,40 @@ class JobServiceTest {
     }
 
     @Test
+    void theEmployerAndTheResponsiblePersonSeeTheirJobWhateverTheirAge() {
+        User employer = user(60, "Employer", 45, Gender.MALE, null);
+        User responsible = user(61, "Leader", 50, Gender.FEMALE, null);
+        Job forKids = jobFor(6, Gender.MALE, 10, 15);
+        forKids.setEmployer(employer);
+        forKids.setResponsible(responsible);
+        when(repository.findAll(any(org.springframework.data.jpa.domain.Specification.class), any(org.springframework.data.domain.Sort.class)))
+                .thenReturn(List.of(forKids));
+
+        var asEmployer = service.fetchEligible(null, null, null, null, false, null, null, null,
+                org.springframework.data.domain.PageRequest.of(0, 10), List.of(employer));
+        var asResponsible = service.fetchEligible(null, null, null, null, false, null, null, null,
+                org.springframework.data.domain.PageRequest.of(0, 10), List.of(responsible));
+
+        assertThat(asEmployer.getContent()).extracting(Job::getId).containsExactly(6L);
+        assertThat(asResponsible.getContent()).extracting(Job::getId).containsExactly(6L);
+    }
+
+    @Test
+    void aSpousesOwnJobDoesNotShowWhenNobodyMayRegister() {
+        User me = user(70, "Me", 45, Gender.MALE, null);
+        User spouse = user(71, "Spouse", 44, Gender.FEMALE, null);
+        Job spousesJob = jobFor(7, null, 10, 15);
+        spousesJob.setEmployer(spouse);
+        when(repository.findAll(any(org.springframework.data.jpa.domain.Specification.class), any(org.springframework.data.domain.Sort.class)))
+                .thenReturn(List.of(spousesJob));
+
+        var page = service.fetchEligible(null, null, null, null, false, null, null, null,
+                org.springframework.data.domain.PageRequest.of(0, 10), List.of(me, spouse));
+
+        assertThat(page.getContent()).isEmpty();
+    }
+
+    @Test
     void theEligiblePageIsCutOutOfTheMatchingJobs() {
         User man = user(50, "Man", 30, Gender.MALE, null);
         when(repository.findAll(any(org.springframework.data.jpa.domain.Specification.class), any(org.springframework.data.domain.Sort.class)))
