@@ -2,6 +2,9 @@ package com.ktk.dukappservice.data.roles;
 
 import com.ktk.dukappservice.data.BaseEntity;
 import com.ktk.dukappservice.enums.Permission;
+import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -26,8 +29,11 @@ public class AppRole extends BaseEntity<AppRole, Long> {
     /** Name of the built-in role that always holds every permission and can't be deleted. */
     public static final String ADMIN = "ADMIN";
 
-    /** Name of the role given to newly registered users. */
-    public static final String DEFAULT = "USER";
+    /** Name of the built-in role of members (users who belong to a church); it holds {@code MEMBER_AREA}. */
+    public static final String MEMBER = "USER";
+
+    /** Name of the built-in role of users without a church, given to everyone who registers in the app. */
+    public static final String GUEST = "GUEST";
 
     @Size(max = 50)
     @Column(name = "NAME", length = 50)
@@ -39,7 +45,10 @@ public class AppRole extends BaseEntity<AppRole, Long> {
     @Column(name = "DESCRIPTION")
     private String description;
 
+    /** A separate (batched) query, never joined in; see {@code User.roles}. */
     @ElementCollection(fetch = FetchType.EAGER)
+    @Fetch(FetchMode.SELECT)
+    @BatchSize(size = 50)
     @CollectionTable(name = "ROLE_PERMISSIONS", joinColumns = @JoinColumn(name = "ROLE_ID"))
     @Column(name = "PERMISSION", length = 50)
     @Enumerated(EnumType.STRING)

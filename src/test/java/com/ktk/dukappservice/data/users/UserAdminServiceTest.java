@@ -51,8 +51,8 @@ class UserAdminServiceTest {
         ReflectionTestUtils.setField(service, "entityManager", em);
         userRole = new AppRole();
         userRole.setId(2L);
-        userRole.setName(AppRole.DEFAULT);
-        when(roleService.getDefaultRole()).thenReturn(userRole);
+        userRole.setName(AppRole.MEMBER);
+        when(roleService.baseRoleFor(any())).thenReturn(userRole);
         when(encoder.encode(anyString())).thenReturn("hash");
         when(userService.saveNewUser(any())).thenAnswer(i -> {
             User u = i.getArgument(0);

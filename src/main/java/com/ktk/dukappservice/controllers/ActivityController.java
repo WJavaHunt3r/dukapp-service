@@ -2,6 +2,7 @@ package com.ktk.dukappservice.controllers;
 
 import com.ktk.dukappservice.data.activity.Activity;
 import com.ktk.dukappservice.data.activity.ActivityService;
+import com.ktk.dukappservice.data.activity.ActivityTeamsSender;
 import com.ktk.dukappservice.data.activityitems.ActivityItemService;
 import com.ktk.dukappservice.data.jobs.JobService;
 import com.ktk.dukappservice.data.users.User;
@@ -19,7 +20,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Objects;
 import java.util.Optional;
 
 @RestController
@@ -32,14 +32,16 @@ public class ActivityController {
     private final ActivityItemService activityItemService;
     private final MicrosoftService microsoftService;
     private final JobService jobService;
+    private final ActivityTeamsSender activityTeamsSender;
 
-    public ActivityController(ActivityService activityService, UserService userService, ActivityMapper activityMapper, ActivityItemService activityItemService, MicrosoftService microsoftService, JobService jobService) {
+    public ActivityController(ActivityService activityService, UserService userService, ActivityMapper activityMapper, ActivityItemService activityItemService, MicrosoftService microsoftService, JobService jobService, ActivityTeamsSender activityTeamsSender) {
         this.activityService = activityService;
         this.userService = userService;
         this.activityMapper = activityMapper;
         this.activityItemService = activityItemService;
         this.microsoftService = microsoftService;
         this.jobService = jobService;
+        this.activityTeamsSender = activityTeamsSender;
     }
 
     @GetMapping()
@@ -133,17 +135,13 @@ public class ActivityController {
         Long transactionId = null;
         try {
             transactionId = activityService.registerActivity(activity.get(), user);
-            microsoftService.sendActivityToSharePointListItem(activity.get());
-            activity.get().setRegisteredInTeams(true);
         } catch (Exception e) {
-            if (e instanceof ODataError) {
-                ((ODataError) e).getError().getCode();
-                ((ODataError) e).getError().getMessage();
-            }
             activityService.rollbackTransactions(transactionId);
             return ResponseEntity.status(500).body(e.toString());
         }
         activityService.save(activity.get());
+        // SharePoint, the worksheet and the employer's e-mail after the answer (several Microsoft calls in a row)
+        activityTeamsSender.sendLater(id);
 
         return ResponseEntity.status(200).body("Registration successful");
     }
@@ -158,19 +156,28 @@ public class ActivityController {
         if (activity.get().isRegisteredInTeams()) {
             return ResponseEntity.status(400).body("Activity already registered!");
         }
+        // not while the background send after the registration runs, or the list item would be created twice
+        if (!activityTeamsSender.claim(id)) {
+            return ResponseEntity.status(409).body("The activity is being sent to Teams right now.");
+        }
 
         try {
-            microsoftService.sendActivityToSharePointListItem(activity.get());
-            activity.get().setRegisteredInTeams(true);
-            activityService.save(activity.get());
+            // read again under the claim: a background send may have finished since the check above
+            Activity current = activityService.findById(id).orElseThrow();
+            if (current.isRegisteredInTeams()) {
+                return ResponseEntity.status(400).body("Activity already registered!");
+            }
+            microsoftService.sendActivityToSharePointListItem(current);
+            current.setRegisteredInTeams(true);
+            activityService.save(current);
 
             return ResponseEntity.status(200).body("Successfully registered in Teams");
+        } catch (ODataError e) {
+            return ResponseEntity.status(500).body(MicrosoftService.graphReason(e));
         } catch (Exception e) {
-            if (e instanceof ODataError) {
-                Objects.requireNonNull(((ODataError) e).getError()).getCode();
-                ((ODataError) e).getError().getMessage();
-            }
             return ResponseEntity.status(500).body(e.toString());
+        } finally {
+            activityTeamsSender.release(id);
         }
     }
 

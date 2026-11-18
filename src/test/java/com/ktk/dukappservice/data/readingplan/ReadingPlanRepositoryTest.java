@@ -1,6 +1,8 @@
 package com.ktk.dukappservice.data.readingplan;
 
+import com.ktk.dukappservice.data.roles.AppRole;
 import com.ktk.dukappservice.data.users.User;
+import com.ktk.dukappservice.enums.Permission;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import org.junit.jupiter.api.AfterAll;
@@ -18,8 +20,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -116,6 +121,31 @@ class ReadingPlanRepositoryTest {
             });
             assertThat(readings.countParticipants(plan.getId())).isEqualTo(2);
             assertThat(readings.countByPlanId(plan.getId())).isEqualTo(7);
+        });
+    }
+
+    @Test
+    void membersAreTheUsersWhoseRolesHoldMemberArea() {
+        tx.executeWithoutResult(status -> {
+            AppRole memberRole = AppRole.of("USER" + counter.incrementAndGet(), "Member", EnumSet.of(Permission.MEMBER_AREA));
+            AppRole guestRole = AppRole.of("GUEST" + counter.incrementAndGet(), "Guest", EnumSet.of(Permission.READING_PLAN));
+            AppRole adminRole = AppRole.of("ADMIN" + counter.incrementAndGet(), "Admin", EnumSet.of(Permission.MEMBER_AREA, Permission.USER_MANAGE));
+            em.persist(memberRole);
+            em.persist(guestRole);
+            em.persist(adminRole);
+            User member = newUser("Kovács", "Éva");
+            member.setRoles(new HashSet<>(Set.of(memberRole)));
+            User guest = newUser("Nagy", "Béla");
+            guest.setRoles(new HashSet<>(Set.of(guestRole)));
+            User both = newUser("Tóth", "Dóra"); // two roles that both hold it: listed once
+            both.setRoles(new HashSet<>(Set.of(memberRole, adminRole)));
+            newUser("Szabó", "Cili"); // no role at all
+            em.flush();
+
+            List<Long> ids = readings.userIdsWithPermission(Permission.MEMBER_AREA);
+
+            assertThat(ids).contains(member.getId(), both.getId()).doesNotContain(guest.getId());
+            assertThat(ids).doesNotHaveDuplicates();
         });
     }
 

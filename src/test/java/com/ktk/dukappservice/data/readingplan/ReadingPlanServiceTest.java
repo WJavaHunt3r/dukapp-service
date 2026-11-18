@@ -2,6 +2,7 @@ package com.ktk.dukappservice.data.readingplan;
 
 import com.ktk.dukappservice.data.users.User;
 import com.ktk.dukappservice.dto.ReadingPlanLeaderboardDto;
+import com.ktk.dukappservice.enums.Permission;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -177,6 +178,74 @@ class ReadingPlanServiceTest {
 
         assertThat(board.size()).isEqualTo(100);
         assertThat(board.entries()).isEmpty();
+    }
+
+    @Test
+    void membersAndGuestsAreRankedApart() {
+        // Members 1 and 7 (the caller); guests 2 and 4
+        when(readings.userIdsWithPermission(Permission.MEMBER_AREA)).thenReturn(List.of(1L, 7L));
+        when(readings.countPerUser(1L)).thenReturn(rows(row(1L, "Éva", "Kovács", 12), row(2L, "Béla", "Nagy", 20),
+                row(7L, "Gábor", "Kiss", 5)));
+        when(articleReads.pointsPerUser(1L)).thenReturn(rows(row(4L, "Dóra", "Tóth", 30)));
+        ReadingPlanService service = serviceOn(LocalDate.of(2026, 10, 25));
+
+        ReadingPlanLeaderboardDto board = service.leaderboard(1L, user, 0, 50);
+
+        assertThat(board.group()).isEqualTo("members");
+        assertThat(board.entries()).extracting(ReadingPlanLeaderboardDto.Entry::name).containsExactly("Kovács Éva", "Kiss Gábor");
+        assertThat(board.total()).isEqualTo(2);
+        assertThat(board.myRank()).isEqualTo(2); // 2nd among members, though two guests have more points
+    }
+
+    @Test
+    void aGuestSeesOnlyTheGuests() {
+        when(readings.userIdsWithPermission(Permission.MEMBER_AREA)).thenReturn(List.of(1L));
+        when(readings.countPerUser(1L)).thenReturn(rows(row(1L, "Éva", "Kovács", 12), row(7L, "Gábor", "Kiss", 5)));
+        when(articleReads.pointsPerUser(1L)).thenReturn(List.of());
+
+        ReadingPlanLeaderboardDto board = serviceOn(LocalDate.of(2026, 10, 25)).leaderboard(1L, user, 0, 50);
+
+        assertThat(board.group()).isEqualTo("guests");
+        assertThat(board.entries()).extracting(ReadingPlanLeaderboardDto.Entry::name).containsExactly("Kiss Gábor");
+        assertThat(board.myRank()).isEqualTo(1);
+    }
+
+    @Test
+    void onlyManagersMaySeeTheOtherGroup() {
+        when(readings.userIdsWithPermission(Permission.MEMBER_AREA)).thenReturn(List.of(7L));
+        when(readings.countPerUser(1L)).thenReturn(rows(row(2L, "Béla", "Nagy", 20), row(7L, "Gábor", "Kiss", 5)));
+        when(articleReads.pointsPerUser(1L)).thenReturn(List.of());
+        ReadingPlanService service = serviceOn(LocalDate.of(2026, 10, 25));
+
+        assertStatus(catchThrowable(() -> service.leaderboard(1L, user, ReadingPlanService.Group.GUESTS, false, 0, 50)), HttpStatus.FORBIDDEN);
+
+        ReadingPlanLeaderboardDto guests = service.leaderboard(1L, user, ReadingPlanService.Group.GUESTS, true, 0, 50);
+        assertThat(guests.entries()).extracting(ReadingPlanLeaderboardDto.Entry::name).containsExactly("Nagy Béla");
+        assertThat(guests.myRank()).isNull(); // the manager is not in that list
+        assertThat(guests.myPoints()).isZero();
+        // asking for your own group by name is fine for anybody
+        assertThat(service.leaderboard(1L, user, ReadingPlanService.Group.MEMBERS, false, 0, 50).myRank()).isEqualTo(1);
+    }
+
+    @Test
+    void groupNamesAreParsed() {
+        assertThat(ReadingPlanService.Group.parse(null)).isNull();
+        assertThat(ReadingPlanService.Group.parse(" ")).isNull();
+        assertThat(ReadingPlanService.Group.parse("Members")).isEqualTo(ReadingPlanService.Group.MEMBERS);
+        assertThat(ReadingPlanService.Group.parse("guests")).isEqualTo(ReadingPlanService.Group.GUESTS);
+        assertStatus(catchThrowable(() -> ReadingPlanService.Group.parse("everyone")), HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void theTotalsCountOnlyTheCallersGroup() {
+        when(readings.userIdsWithPermission(Permission.MEMBER_AREA)).thenReturn(List.of(1L, 7L));
+        when(readings.countPerUser(1L)).thenReturn(rows(row(1L, "Éva", "Kovács", 12), row(2L, "Béla", "Nagy", 20),
+                row(7L, "Gábor", "Kiss", 5)));
+
+        var dto = serviceOn(LocalDate.of(2026, 10, 25)).describe(plan, user, null);
+
+        assertThat(dto.participants()).isEqualTo(2);
+        assertThat(dto.totalReadings()).isEqualTo(17);
     }
 
     private ReadingPlanText englishText() {

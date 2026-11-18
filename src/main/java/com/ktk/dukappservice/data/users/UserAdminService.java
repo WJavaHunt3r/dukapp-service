@@ -38,8 +38,10 @@ public class UserAdminService {
             "DELETE FROM NotificationPreference x WHERE x.user.id = :id",
             "DELETE FROM JobChatMute x WHERE x.user.id = :id",
             "DELETE FROM JobChatMember x WHERE x.user.id = :id",
+            "DELETE FROM JobChatReaction x WHERE x.user.id = :id",
             "DELETE FROM RefreshToken x WHERE x.user.id = :id",
             "DELETE FROM PasswordResetToken x WHERE x.user.id = :id",
+            "DELETE FROM TvLoginRequest x WHERE x.approvedBy.id = :id",
             "DELETE FROM UserStatus x WHERE x.user.id = :id",
             "DELETE FROM UserRound x WHERE x.user.id = :id",
             "DELETE FROM PaceUserRound x WHERE x.user.id = :id",
@@ -110,13 +112,13 @@ public class UserAdminService {
         String temporaryPassword = PasswordUtils.generateRandomPassword(10);
         user.setPassword(passwordEncoder.encode(temporaryPassword));
         user.setChangedPassword(false);
-        AppRole role = appRoleService.getDefaultRole();
+        userService.assignBaseChurch(user);
+        AppRole role = appRoleService.baseRoleFor(user);
         if (dto.getRoleId() != null && creator.hasPermission(Permission.ROLE_MANAGE)) {
             role = appRoleService.findById(dto.getRoleId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "No role with id:" + dto.getRoleId()));
         }
         user.setRoles(new HashSet<>(Set.of(role)));
-        userService.assignBaseChurch(user);
         User saved = userService.saveNewUser(user);
 
         boolean emailSent = true;

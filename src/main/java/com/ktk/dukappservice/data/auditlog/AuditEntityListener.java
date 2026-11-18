@@ -2,6 +2,7 @@ package com.ktk.dukappservice.data.auditlog;
 
 import com.ktk.dukappservice.data.BaseEntity;
 import com.ktk.dukappservice.data.bible.BibleAnnotation;
+import com.ktk.dukappservice.data.jobchat.JobChatReaction;
 import com.ktk.dukappservice.data.notifications.DeviceToken;
 import com.ktk.dukappservice.data.notifications.NotificationSchedule;
 import com.ktk.dukappservice.data.paceteamround.PaceTeamRound;
@@ -15,6 +16,7 @@ import com.ktk.dukappservice.data.users.User;
 import com.ktk.dukappservice.data.userstatus.UserStatus;
 import com.ktk.dukappservice.enums.AuditAction;
 import com.ktk.dukappservice.security.PasswordResetToken;
+import com.ktk.dukappservice.security.TvLoginRequest;
 import com.ktk.dukappservice.security.RefreshToken;
 import jakarta.annotation.PostConstruct;
 import jakarta.persistence.EntityManagerFactory;
@@ -43,8 +45,10 @@ public class AuditEntityListener implements PostCommitInsertEventListener, PostC
 
     /** Bookkeeping and derived statistics that are recalculated constantly. */
     private static final Set<Class<?>> EXCLUDED_ENTITIES = Set.of(
-            AuditLog.class, RefreshToken.class, PasswordResetToken.class, DeviceToken.class, UserStatus.class, UserRound.class,
+            AuditLog.class, RefreshToken.class, PasswordResetToken.class, TvLoginRequest.class, DeviceToken.class, UserStatus.class, UserRound.class,
             PaceUserRound.class, PaceTeamRound.class, TeamRound.class, ReadingPlanReading.class, ReadingPlanArticleRead.class,
+            // a like or dislike in a job chat
+            JobChatReaction.class,
             // personal notes, not for an audit log
             BibleAnnotation.class);
 

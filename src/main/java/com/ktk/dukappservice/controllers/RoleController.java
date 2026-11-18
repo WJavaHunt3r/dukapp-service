@@ -100,7 +100,7 @@ public class RoleController {
     }
 
     private static boolean isBuiltIn(AppRole role) {
-        return Arrays.stream(Role.values()).anyMatch(r -> r.name().equals(role.getName()));
+        return AppRole.GUEST.equals(role.getName()) || Arrays.stream(Role.values()).anyMatch(r -> r.name().equals(role.getName()));
     }
 
     private AppRole dtoToEntity(AppRoleDto dto, AppRole role) {

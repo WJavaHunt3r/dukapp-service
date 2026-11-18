@@ -14,6 +14,8 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.FieldNameConstants;
 import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import jakarta.persistence.*;
@@ -92,11 +94,17 @@ public class User extends BaseEntity<User, Long> {
     @NotNull
     private Role role;
 
+    /**
+     * Loaded by a separate (batched) query, never joined in: an entity holding several users (a chat message: sender,
+     * job creator, employer, responsible, ...) loaded with findById otherwise joined every user's roles and their
+     * permissions into one query, whose rows multiply (26 permissions per role, five users: millions of rows).
+     */
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "USER_ROLES",
             joinColumns = @JoinColumn(name = "USER_ID"),
             inverseJoinColumns = @JoinColumn(name = "ROLE_ID"))
     @BatchSize(size = 50)
+    @Fetch(FetchMode.SELECT)
     private Set<AppRole> roles = new HashSet<>();
 
     @Column(name = "MYSHARE_ID")

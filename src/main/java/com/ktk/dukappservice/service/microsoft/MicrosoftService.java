@@ -9,12 +9,10 @@ import com.ktk.dukappservice.enums.TransactionType;
 import com.microsoft.aad.msal4j.ClientCredentialFactory;
 import com.microsoft.aad.msal4j.ClientCredentialParameters;
 import com.microsoft.aad.msal4j.ConfidentialClientApplication;
-import com.microsoft.aad.msal4j.IAuthenticationResult;
 import com.microsoft.graph.models.*;
 import com.microsoft.graph.models.odataerrors.ODataError;
 import com.microsoft.graph.serviceclient.GraphServiceClient;
 import com.microsoft.graph.users.item.sendmail.SendMailPostRequestBody;
-import com.microsoft.kiota.RequestInformation;
 import com.microsoft.kiota.authentication.AuthenticationProvider;
 import org.apache.commons.io.FileUtils;
 import org.springframework.core.io.ClassPathResource;
@@ -29,7 +27,8 @@ import java.util.*;
 @Service
 public class MicrosoftService {
 
-    private static ConfidentialClientApplication app;
+    private volatile GraphServiceClient graphClient;
+    private volatile String driveId;
     private final MicrosoftConfig config;
     private ActivityItemService activityItemService;
 
@@ -166,14 +165,20 @@ public class MicrosoftService {
         );
     }
 
-    private Drive getDriveId(GraphServiceClient graphServiceClient) {
-        return graphServiceClient.sites().bySiteId(config.getSiteId()).drive().get();
+    /** The site's document library: it doesn't change, so it is asked for once (was one Graph call per registration). */
+    private String getDriveId(GraphServiceClient graphServiceClient) {
+        String id = driveId;
+        if (id == null) {
+            id = graphServiceClient.sites().bySiteId(config.getSiteId()).drive().get().getId();
+            driveId = id;
+        }
+        return id;
     }
 
     private void sendXlsxToSharepointFolder(GraphServiceClient graphServiceClient, Activity activity, String xlsx) throws IOException {
-        Drive drive = getDriveId(graphServiceClient);
+        String driveId = getDriveId(graphServiceClient);
         ByteArrayInputStream input = new ByteArrayInputStream(FileUtils.readFileToByteArray(new File(xlsx)));
-        graphServiceClient.drives().byDriveId(drive.getId()).root().content().withUrl(buildUri(drive.getId(), buildFilename(activity)))
+        graphServiceClient.drives().byDriveId(driveId).root().content().withUrl(buildUri(driveId, buildFilename(activity)))
                 .put(input);
     }
 
@@ -359,7 +364,7 @@ public class MicrosoftService {
         }
     }
 
-    static String graphReason(ODataError e) {
+    public static String graphReason(ODataError e) {
         if (e.getError() == null) {
             return e.getResponseStatusCode() + " " + e.getMessage();
         }
@@ -434,35 +439,45 @@ public class MicrosoftService {
         );
     }
 
-    private void buildConfidentialClientObject() throws Exception {
-        app = ConfidentialClientApplication.builder(
-                        config.getClientId(),
-                        ClientCredentialFactory.createFromSecret(config.getClientSecret()))
-                .authority(config.getRealm())
-                .build();
-    }
-
-    private IAuthenticationResult getAccessTokenByClientCredentialGrant() throws Exception {
-        ClientCredentialParameters clientCredentialParam = ClientCredentialParameters.builder(
-                        Collections.singleton(config.getScope()))
-                .build();
-
-        return app.acquireToken(clientCredentialParam).get();
-    }
-
+    /**
+     * The Graph client, built once: its sign-in client keeps the app's token (valid about an hour) and asks Microsoft
+     * for a new one only when it runs out. Building both anew for every call cost a token request each time (two for
+     * a paid job's registration).
+     */
     private GraphServiceClient getGraphClient() throws Exception {
-        buildConfidentialClientObject();
-        IAuthenticationResult accessTokenResult = getAccessTokenByClientCredentialGrant();
-
-        var authProvider = new AuthenticationProvider() {
-            @Override
-            public void authenticateRequest(RequestInformation request, Map<String, Object> additionalAuthenticationContext) {
-                request.headers.add("Authorization", "Bearer " + accessTokenResult.accessToken());
-                additionalAuthenticationContext.put("Authorization", "Bearer " + accessTokenResult.accessToken());
+        GraphServiceClient client = graphClient;
+        if (client != null) {
+            return client;
+        }
+        synchronized (this) {
+            if (graphClient == null) {
+                ConfidentialClientApplication app = ConfidentialClientApplication.builder(
+                                config.getClientId(),
+                                ClientCredentialFactory.createFromSecret(config.getClientSecret()))
+                        .authority(config.getRealm())
+                        .build();
+                ClientCredentialParameters parameters = ClientCredentialParameters.builder(
+                        Collections.singleton(config.getScope())).build();
+                AuthenticationProvider authProvider = (request, additionalAuthenticationContext) -> {
+                    // from MSAL's cache while the token is valid
+                    String token = accessToken(app, parameters);
+                    request.headers.add("Authorization", "Bearer " + token);
+                };
+                graphClient = new GraphServiceClient(authProvider);
             }
-        };
+            return graphClient;
+        }
+    }
 
-        return new GraphServiceClient(authProvider);
+    private static String accessToken(ConfidentialClientApplication app, ClientCredentialParameters parameters) {
+        try {
+            return app.acquireToken(parameters).get().accessToken();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while signing in to Microsoft", e);
+        } catch (Exception e) {
+            throw new IllegalStateException("Microsoft sign-in failed: " + e.getMessage(), e);
+        }
     }
 
 

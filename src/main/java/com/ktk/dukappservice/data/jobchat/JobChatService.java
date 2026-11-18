@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -23,17 +24,21 @@ import java.util.*;
 @Service
 public class JobChatService {
     public static final int MAX_LENGTH = 2000;
+    /** {@code reactionsNext} is this much before now, so a reaction saved while a poll is answered is not missed. */
+    static final Duration REACTION_POLL_OVERLAP = Duration.ofMinutes(1);
 
     private final JobChatMessageRepository messages;
     private final JobChatMuteRepository mutes;
     private final JobChatMemberRepository members;
+    private final JobChatReactionRepository reactions;
     private final JobService jobService;
 
     public JobChatService(JobChatMessageRepository messages, JobChatMuteRepository mutes, JobChatMemberRepository members,
-                          JobService jobService) {
+                          JobChatReactionRepository reactions, JobService jobService) {
         this.messages = messages;
         this.mutes = mutes;
         this.members = members;
+        this.reactions = reactions;
         this.jobService = jobService;
     }
 
@@ -147,6 +152,87 @@ public class JobChatService {
         message.setText(trimmed);
         message.setCreateDateTime(LocalDateTime.now());
         return messages.save(message);
+    }
+
+    /** Likes and dislikes of a message, and the reaction of the user asking (null = none). */
+    public record Reactions(long likes, long dislikes, JobChatReaction.Type mine) {
+        public static final Reactions NONE = new Reactions(0, 0, null);
+    }
+
+    /** The reactions of the messages for {@code userId}, by message id; messages without any are left out. */
+    public Map<Long, Reactions> reactions(Collection<Long> messageIds, Long userId) {
+        if (messageIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, long[]> counts = new HashMap<>();
+        for (Object[] row : reactions.countByMessages(messageIds)) {
+            long[] c = counts.computeIfAbsent((Long) row[0], id -> new long[2]);
+            c[row[1] == JobChatReaction.Type.LIKE ? 0 : 1] = ((Number) row[2]).longValue();
+        }
+        Map<Long, JobChatReaction.Type> mine = new HashMap<>();
+        reactions.findByUserIdAndMessageIdIn(userId, messageIds).forEach(r -> mine.put(r.getMessage().getId(), r.getType()));
+        Map<Long, Reactions> result = new HashMap<>();
+        counts.forEach((id, c) -> result.put(id, new Reactions(c[0], c[1], mine.get(id))));
+        return result;
+    }
+
+    /**
+     * Sets the user's reaction to a message ({@code type} null takes it back); a different one replaces the old one.
+     * Only people taking part in the chat may react, and not once it is archived. Answers the message's reactions.
+     */
+    @Transactional
+    public Reactions react(Job job, Long messageId, User user, JobChatReaction.Type type) {
+        if (!canAccess(user, job)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only people taking part in the job can use its chat.");
+        }
+        if (!messages.existsByIdAndJobId(messageId, job.getId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No message with id: " + messageId);
+        }
+        JobChatMessage message = messages.getReferenceById(messageId);
+        if (isArchived(job)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The chat is archived, the job is closed.");
+        }
+        Optional<JobChatReaction> existing = reactions.findByMessageIdAndUserId(messageId, user.getId());
+        JobChatReaction.Type before = existing.map(JobChatReaction::getType).orElse(null);
+        if (before != type) {
+            if (type == null) {
+                reactions.delete(existing.get());
+            } else {
+                JobChatReaction reaction = existing.orElseGet(JobChatReaction::new);
+                reaction.setMessage(message);
+                reaction.setUser(user);
+                reaction.setType(type);
+                reaction.setCreateDateTime(LocalDateTime.now());
+                reactions.save(reaction);
+            }
+            reactions.flush();
+            messages.markReactionsChanged(messageId, LocalDateTime.now());
+        }
+        return reactions(List.of(messageId), user.getId()).getOrDefault(messageId, Reactions.NONE);
+    }
+
+    /**
+     * Who reacted to a message and how, oldest first. Everyone taking part in the chat may see it, also once it is
+     * archived.
+     */
+    public List<JobChatReaction> reactors(Job job, Long messageId, User user) {
+        if (!canAccess(user, job)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only people taking part in the job can use its chat.");
+        }
+        if (!messages.existsByIdAndJobId(messageId, job.getId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No message with id: " + messageId);
+        }
+        return reactions.findWithUsersByMessageId(messageId);
+    }
+
+    /** The messages of the job whose reactions changed at or after {@code since} (at most 200). */
+    public List<JobChatMessage> reactionChanges(Job job, LocalDateTime since) {
+        return messages.findTop200ByJobIdAndReactionsChangedDateTimeGreaterThanEqualOrderByIdAsc(job.getId(), since);
+    }
+
+    /** What a client sends as {@code reactionsSince} on its next poll. */
+    public LocalDateTime reactionsNext() {
+        return LocalDateTime.now().minus(REACTION_POLL_OVERLAP);
     }
 
     public boolean isMuted(Long jobId, Long userId) {

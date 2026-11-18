@@ -3,6 +3,7 @@ package com.ktk.dukappservice.data.readingplan;
 import com.ktk.dukappservice.data.users.User;
 import com.ktk.dukappservice.dto.ReadingPlanDto;
 import com.ktk.dukappservice.dto.ReadingPlanLeaderboardDto;
+import com.ktk.dukappservice.enums.Permission;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -17,13 +18,16 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * The community reading challenge: everyone marks the items they have read, and a ranking counts one point per item.
  * Items can only be marked or taken back between the plan's start and end date (inclusive, in {@code app.timezone}).
+ * Members ({@code MEMBER_AREA}) and guests are ranked and counted apart: each sees only their own group.
  */
 @Service
 public class ReadingPlanService {
@@ -88,9 +92,42 @@ public class ReadingPlanService {
         List<ReadingPlanDto.Week> weekDtos = weeks.findByPlanIdOrderByWeekNumber(plan.getId()).stream()
                 .map(w -> new ReadingPlanDto.Week(w.getWeekNumber(), w.getStartItem(), w.getEndItem(), w.getStartsOn(), w.getEndsOn()))
                 .toList();
+        // Participants and readings of the caller's own group (members or guests), like the ranking
+        Set<Long> members = memberIds();
+        boolean member = members.contains(user.getId());
+        long participants = 0;
+        long totalReadings = 0;
+        for (Object[] row : readings.countPerUser(plan.getId())) {
+            if (members.contains(((Number) row[0]).longValue()) == member) {
+                participants++;
+                totalReadings += ((Number) row[3]).longValue();
+            }
+        }
         return new ReadingPlanDto(plan.getId(), title, plan.getBookKey(), plan.getItemCount(), plan.getStartDate(),
                 plan.getEndDate(), description, isOpen(plan), weekDtos, myItems(plan.getId(), user.getId()),
-                readings.countParticipants(plan.getId()), readings.countByPlanId(plan.getId()));
+                participants, totalReadings);
+    }
+
+    /** The two groups ranked and counted apart. */
+    public enum Group {
+        MEMBERS, GUESTS;
+
+        /** "members" or "guests" (any case); null for null or blank, 400 for anything else. */
+        public static Group parse(String value) {
+            if (value == null || value.isBlank()) {
+                return null;
+            }
+            for (Group group : values()) {
+                if (group.name().equalsIgnoreCase(value.strip())) {
+                    return group;
+                }
+            }
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown group: " + value + " (members or guests).");
+        }
+    }
+
+    private Set<Long> memberIds() {
+        return new HashSet<>(readings.userIdsWithPermission(Permission.MEMBER_AREA));
     }
 
     public List<Integer> myItems(Long planId, Long userId) {
@@ -160,7 +197,22 @@ public class ReadingPlanService {
      * few hundred people of a community challenge.
      */
     public ReadingPlanLeaderboardDto leaderboard(Long planId, User user, int page, int size) {
+        return leaderboard(planId, user, null, false, page, size);
+    }
+
+    /**
+     * The ranking of one group: members ({@code MEMBER_AREA}) or guests. Without {@code requested} it is the caller's own
+     * group; only a manager may ask for the other one (403 otherwise). Ranks and {@code myRank} count within the group.
+     */
+    public ReadingPlanLeaderboardDto leaderboard(Long planId, User user, Group requested, boolean manager, int page, int size) {
         get(planId);
+        Set<Long> members = memberIds();
+        Group own = members.contains(user.getId()) ? Group.MEMBERS : Group.GUESTS;
+        Group group = requested == null ? own : requested;
+        if (group != own && !manager) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the ranking of your own group can be seen.");
+        }
+        boolean wantMembers = group == Group.MEMBERS;
         int pageSize = Math.max(1, Math.min(size, MAX_PAGE_SIZE));
         int pageNumber = Math.max(0, page);
         Map<Long, Person> people = new HashMap<>();
@@ -170,7 +222,7 @@ public class ReadingPlanService {
         for (Object[] row : articleReads.pointsPerUser(planId)) {
             person(people, row).articlePoints = ((Number) row[3]).intValue();
         }
-        List<Person> sorted = new ArrayList<>(people.values());
+        List<Person> sorted = new ArrayList<>(people.values().stream().filter(p -> members.contains(p.id) == wantMembers).toList());
         sorted.sort(Comparator.comparingInt(Person::points).reversed()
                 .thenComparing(p -> p.lastname).thenComparing(p -> p.firstname).thenComparingLong(p -> p.id));
 
@@ -190,8 +242,9 @@ public class ReadingPlanService {
         for (Person p : sorted.subList(from, to)) {
             entries.add(new ReadingPlanLeaderboardDto.Entry(ranks.get(p.id), p.id, p.lastname + " " + p.firstname, p.points(), p.articlePoints));
         }
-        Person me = people.get(user.getId());
+        Person me = group == own ? people.get(user.getId()) : null;
         return new ReadingPlanLeaderboardDto(entries, sorted.size(), pageNumber, pageSize, me == null ? null : ranks.get(me.id),
-                me == null ? 0 : me.items, me == null ? 0 : me.points(), me == null ? 0 : me.articlePoints);
+                me == null ? 0 : me.items, me == null ? 0 : me.points(), me == null ? 0 : me.articlePoints,
+                group.name().toLowerCase());
     }
 }

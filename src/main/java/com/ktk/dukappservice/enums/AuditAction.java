@@ -24,5 +24,7 @@ public enum AuditAction {
     /** The permissions of a role changed. */
     ROLE_PERMISSIONS_CHANGE,
     /** An authenticated user was refused by a permission check. */
-    ACCESS_DENIED
+    ACCESS_DENIED,
+    /** A member let a TV sign in with their account (QR code); the TV's own sign-in is a LOGIN with method "tv". */
+    TV_SIGN_IN
 }

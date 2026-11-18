@@ -4,6 +4,7 @@ import com.ktk.dukappservice.data.users.User;
 import com.ktk.dukappservice.dto.ReadingPlanPublicNoteDto;
 import com.ktk.dukappservice.dto.ReadingPlanPublicNoteRequest;
 import com.ktk.dukappservice.dto.ReadingPlanReportedNoteDto;
+import com.ktk.dukappservice.enums.Permission;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -49,9 +50,9 @@ public class ReadingPlanPublicNoteService {
         this.clock = clock;
     }
 
-    /** Public notes are for church members; managers moderate without one. */
+    /** Public notes are for members (MEMBER_AREA); managers moderate without it. */
     private static void requireMember(User user, boolean manager) {
-        if (user.getChurch() == null && !manager) {
+        if (!user.hasPermission(Permission.MEMBER_AREA) && !manager) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Public notes are for church members");
         }
     }

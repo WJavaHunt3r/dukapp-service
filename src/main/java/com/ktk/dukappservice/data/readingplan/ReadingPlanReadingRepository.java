@@ -1,5 +1,6 @@
 package com.ktk.dukappservice.data.readingplan;
 
+import com.ktk.dukappservice.enums.Permission;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
@@ -25,4 +26,8 @@ public interface ReadingPlanReadingRepository extends JpaRepository<ReadingPlanR
 
     @Query("SELECT COUNT(DISTINCT r.user.id) FROM ReadingPlanReading r WHERE r.plan.id = ?1")
     long countParticipants(Long planId);
+
+    /** Ids of the users who hold {@code permission} through one of their roles (members: {@code MEMBER_AREA}). */
+    @Query("SELECT DISTINCT u.id FROM User u JOIN u.roles r JOIN r.permissions p WHERE p = ?1")
+    List<Long> userIdsWithPermission(Permission permission);
 }

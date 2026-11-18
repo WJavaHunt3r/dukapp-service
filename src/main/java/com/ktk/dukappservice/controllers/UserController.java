@@ -249,7 +249,10 @@ public class UserController {
         return ResponseEntity.status(200).body(userMapper.entityToDto(userService.save(entity)));
     }
 
-    /** Sets the user's church ({@code churchId} null = none: they then only get the balance and the profile). */
+    /**
+     * Sets the user's church ({@code churchId} null = none) and swaps their basic role to match: a church makes a GUEST a
+     * USER (the members' pages), no church makes a USER a GUEST (Home, the balance and the profile).
+     */
     @PutMapping("/{id}/church")
     @PreAuthorize("hasAuthority('USER_MANAGE')")
     public ResponseEntity<?> putUserChurch(@PathVariable Long id, @RequestBody UserChurchDto body) {
@@ -272,6 +275,10 @@ public class UserController {
             details.put("churchNew", body.churchId());
             auditLogService.record(AuditAction.UPDATE, "User", id, details);
             user.get().setChurch(church);
+            Set<AppRole> rolesBefore = Set.copyOf(user.get().getRoles());
+            if (appRoleService.matchRolesToChurch(user.get())) {
+                logRolesChange(user.get(), rolesBefore, user.get().getRoles());
+            }
         }
         return ResponseEntity.ok(userMapper.entityToDto(userService.save(user.get())));
     }
@@ -292,7 +299,7 @@ public class UserController {
             roles.add(role.get());
         }
         if (roles.isEmpty()) {
-            roles.add(appRoleService.getDefaultRole());
+            roles.add(appRoleService.baseRoleFor(user.get()));
         }
         ResponseEntity<?> error = checkLastAdmin(user.get(), roles);
         if (error != null) {
@@ -304,7 +311,11 @@ public class UserController {
     }
 
     private void logRolesChange(User user, Set<AppRole> newRoles) {
-        List<String> before = user.getRoles().stream().map(AppRole::getName).sorted().toList();
+        logRolesChange(user, user.getRoles(), newRoles);
+    }
+
+    private void logRolesChange(User user, Set<AppRole> oldRoles, Set<AppRole> newRoles) {
+        List<String> before = oldRoles.stream().map(AppRole::getName).sorted().toList();
         List<String> after = newRoles.stream().map(AppRole::getName).sorted().toList();
         if (!before.equals(after)) {
             Map<String, Object> details = new LinkedHashMap<>();

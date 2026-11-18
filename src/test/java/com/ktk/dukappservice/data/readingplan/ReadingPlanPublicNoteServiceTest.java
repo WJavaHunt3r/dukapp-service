@@ -1,7 +1,8 @@
 package com.ktk.dukappservice.data.readingplan;
 
-import com.ktk.dukappservice.data.church.Church;
+import com.ktk.dukappservice.data.roles.AppRole;
 import com.ktk.dukappservice.data.users.User;
+import com.ktk.dukappservice.enums.Permission;
 import com.ktk.dukappservice.dto.ReadingPlanPublicNoteDto;
 import com.ktk.dukappservice.dto.ReadingPlanPublicNoteRequest;
 import com.ktk.dukappservice.dto.ReadingPlanReportedNoteDto;
@@ -48,7 +49,7 @@ class ReadingPlanPublicNoteServiceTest {
         User u = user(id);
         u.setLastname(lastname);
         u.setFirstname(firstname);
-        u.setChurch(new Church());
+        u.setRoles(Set.of(AppRole.of(AppRole.MEMBER, null, Set.of(Permission.MEMBER_AREA, Permission.READING_PLAN))));
         return u;
     }
 
@@ -134,7 +135,7 @@ class ReadingPlanPublicNoteServiceTest {
     }
 
     @Test
-    void usersWithoutAChurchCannotReadOrWriteButManagersModerate() {
+    void usersWithoutMemberAccessCannotReadOrWriteButManagersModerate() {
         assertStatus(() -> open().forItem(1L, 23, guest, false), HttpStatus.FORBIDDEN);
         assertStatus(() -> open().create(1L, guest, false, note(23, "x")), HttpStatus.FORBIDDEN);
         assertThat(open().forItem(1L, 23, guest, true)).isEmpty();

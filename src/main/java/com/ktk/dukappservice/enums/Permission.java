@@ -53,7 +53,12 @@ public enum Permission {
     STREAM_MANAGE,
     /** Send mailings (e-mails) to the members and see the sent ones. */
     MAILING_SEND,
-    /** See and take part in the reading plan challenge (the card on the Status/Profile page, marking, the ranking). */
+    /**
+     * The members' part of the app: Status, Jobs, Live, activities and room booking on Home, the reading plan's shared
+     * notes. Held by the USER role; users without a church get GUEST instead (see {@code AppRoleService}).
+     */
+    MEMBER_AREA,
+    /** See and take part in the reading plan challenge (the card on the Home page, marking, the ranking). */
     READING_PLAN,
     /** Write and manage the articles of the reading plan (extra points). */
     READING_PLAN_MANAGE

@@ -6,6 +6,7 @@ import com.ktk.dukappservice.dto.LiveStreamDto;
 import com.ktk.dukappservice.dto.StreamCreateDto;
 import com.ktk.dukappservice.dto.StreamDto;
 import com.ktk.dukappservice.enums.AuditAction;
+import com.ktk.dukappservice.enums.Permission;
 import com.ktk.dukappservice.service.stream.CloudflareStreamService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -38,9 +39,9 @@ public class StreamController {
     /** Streams on the air right now, for every signed-in user (no stream keys). */
     @GetMapping("/live")
     public ResponseEntity<List<LiveStreamDto>> getLiveStreams(@AuthenticationPrincipal UserDetails userDetails) {
-        // The broadcasts are for the members (users who belong to a church); everybody else gets an empty list, which the
-        // app (including older versions) reads as "nothing on the air"
-        if (userService.getCurrentUser(userDetails).getChurch() == null) {
+        // The broadcasts are for the members (MEMBER_AREA, the USER role = users who belong to a church); everybody else
+        // gets an empty list, which the app (including older versions) reads as "nothing on the air"
+        if (!userService.getCurrentUser(userDetails).hasPermission(Permission.MEMBER_AREA)) {
             return ResponseEntity.ok(List.of());
         }
         return ResponseEntity.ok(streamService.live());

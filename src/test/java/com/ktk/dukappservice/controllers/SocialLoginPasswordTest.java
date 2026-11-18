@@ -51,7 +51,7 @@ class SocialLoginPasswordTest {
                 mock(BookingJwtUtils.class), mock(PasswordEncoder.class), mock(DukAppDetailsManager.class), refreshTokens,
                 List.of("client"), roles, mock(AuditLogService.class), appleVerifier, appleAuth, mock(PasswordResetService.class));
         AppRole role = new AppRole();
-        role.setName(AppRole.DEFAULT);
+        role.setName(AppRole.GUEST);
         when(roles.getDefaultRole()).thenReturn(role);
         when(jwtUtils.generateToken(anyString())).thenReturn("jwt");
         RefreshToken token = new RefreshToken();

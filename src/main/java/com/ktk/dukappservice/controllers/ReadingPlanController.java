@@ -71,10 +71,13 @@ public class ReadingPlanController {
 
     @GetMapping("/{planId}/leaderboard")
     public ResponseEntity<?> leaderboard(@PathVariable Long planId, @RequestParam(defaultValue = "0") int page,
-                                         @RequestParam(defaultValue = "50") int size, @AuthenticationPrincipal UserDetails userDetails) {
+                                         @RequestParam(defaultValue = "50") int size, @RequestParam(required = false) String group,
+                                         @AuthenticationPrincipal UserDetails userDetails) {
         try {
             User user = userService.getCurrentUser(userDetails);
-            return ResponseEntity.ok(service.leaderboard(planId, user, page, size));
+            // Members and guests are ranked apart; without ?group= the caller's own, the other one only for managers
+            boolean manager = userDetails.getAuthorities().stream().anyMatch(a -> "READING_PLAN_MANAGE".equals(a.getAuthority()));
+            return ResponseEntity.ok(service.leaderboard(planId, user, ReadingPlanService.Group.parse(group), manager, page, size));
         } catch (ResponseStatusException e) {
             return ResponseEntity.status(e.getStatusCode()).body(e.getReason());
         }
