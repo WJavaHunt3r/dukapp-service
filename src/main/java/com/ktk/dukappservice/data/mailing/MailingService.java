@@ -21,8 +21,9 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * Mailings to the members (users with {@code User.member}). The message is written in a rich text box, so it arrives
- * as HTML: it is cleaned of anything but formatting before it is stored or sent. The members are in blind copy of
+ * Mailings to the members (users with {@code User.member}) and the other recipients outside the app
+ * ({@link MailingExtraRecipientService}). The message is written in a rich text box, so it arrives
+ * as HTML: it is cleaned of anything but formatting before it is stored or sent. The recipients are in blind copy of
  * mails sent in batches, from the mailing mailbox ({@code microsoft.app.mailingMail}).
  */
 @Service
@@ -35,25 +36,36 @@ public class MailingService {
     private final UserService userService;
     private final MicrosoftService microsoftService;
     private final MailingRepository repository;
+    private final MailingExtraRecipientService extraRecipients;
 
-    public MailingService(UserService userService, MicrosoftService microsoftService, MailingRepository repository) {
+    public MailingService(UserService userService, MicrosoftService microsoftService, MailingRepository repository,
+                          MailingExtraRecipientService extraRecipients) {
         this.userService = userService;
         this.microsoftService = microsoftService;
         this.repository = repository;
+        this.extraRecipients = extraRecipients;
     }
 
-    /** {@code addresses} the usable addresses (each once); {@code withoutEmail} the names of members that have none. */
-    public record Recipients(List<String> addresses, List<String> withoutEmail) {
+    /**
+     * {@code addresses} all usable addresses, each once (members first, then the other recipients);
+     * {@code withoutEmail} the names of members that have none; {@code extra} how many of the addresses come only
+     * from the other recipients (one that is also a member's address counts as the member's).
+     */
+    public record Recipients(List<String> addresses, List<String> withoutEmail, int extra) {
         public int membersWithoutEmail() {
             return withoutEmail.size();
         }
 
         public int members() {
-            return addresses.size() + withoutEmail.size();
+            return addresses.size() - extra + withoutEmail.size();
         }
     }
 
-    /** The addresses of the members, each once; members without a usable address are only counted. */
+    static boolean isAddress(String text) {
+        return EMAIL.matcher(text).matches();
+    }
+
+    /** The addresses of the members and the other recipients, each once; members without a usable address are only counted. */
     public Recipients recipients() {
         Map<String, String> byLowerCase = new LinkedHashMap<>();
         List<String> without = new ArrayList<>();
@@ -65,7 +77,13 @@ public class MailingService {
                 byLowerCase.putIfAbsent(email.toLowerCase(), email);
             }
         }
-        return new Recipients(new ArrayList<>(byLowerCase.values()), without);
+        int extra = 0;
+        for (String address : extraRecipients.addresses()) {
+            if (byLowerCase.putIfAbsent(address.toLowerCase(), address) == null) {
+                extra++;
+            }
+        }
+        return new Recipients(new ArrayList<>(byLowerCase.values()), without, extra);
     }
 
     /** Keeps formatting (bold, italic, underline, lists, headings, quotes, links, colors) and drops everything else. */
@@ -99,8 +117,8 @@ public class MailingService {
     private static String wrap(String cleanedBody) {
         return "<div style=\"font-family:Segoe UI,Arial,sans-serif;font-size:15px;line-height:1.5;color:#222\">" + cleanedBody + "</div>"
                 + "<hr style=\"border:none;border-top:1px solid #ddd;margin-top:24px\">"
-                + "<p style=\"font-size:12px;color:#777\">Ezt a levelet azért kapod, mert a közösség tagja vagy. / "
-                + "You get this message because you are a member of the community.</p>";
+                + "<p style=\"font-size:12px;color:#777\">Ezt a levelet a közösség levelezőlistájáról kapod. / "
+                + "You get this message from the community's mailing list.</p>";
     }
 
     /** Sends the mailing to one address, the sender's, to see how it looks. Nothing is stored. */
@@ -118,13 +136,13 @@ public class MailingService {
         }
     }
 
-    /** Sends the mailing to all members and records it. Batches that fail are counted, the others still go out. */
+    /** Sends the mailing to all members and the other recipients and records it. Batches that fail are counted, the others still go out. */
     public Mailing send(String subject, String html, User sender) {
         validate(subject, html);
         String from = requireMailbox();
         Recipients recipients = recipients();
         if (recipients.addresses().isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "There are no members with an e-mail address.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "There are no recipients with an e-mail address.");
         }
         String cleaned = clean(html);
         String body = wrap(cleaned);

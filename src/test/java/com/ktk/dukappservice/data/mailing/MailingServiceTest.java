@@ -17,12 +17,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 class MailingServiceTest {
     private final UserService userService = mock(UserService.class);
     private final MicrosoftService microsoft = mock(MicrosoftService.class);
     private final MailingRepository repository = mock(MailingRepository.class);
+    private final MailingExtraRecipientService extraRecipients = mock(MailingExtraRecipientService.class);
     private MailingService service;
     private User sender;
 
@@ -38,7 +40,7 @@ class MailingServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new MailingService(userService, microsoft, repository);
+        service = new MailingService(userService, microsoft, repository, extraRecipients);
         when(microsoft.isMailingConfigured()).thenReturn(true);
         when(microsoft.getMailingAddress()).thenReturn("list@example.org");
         when(repository.save(any())).thenAnswer(i -> i.getArgument(0));
@@ -56,6 +58,30 @@ class MailingServiceTest {
         assertThat(recipients.membersWithoutEmail()).isEqualTo(2);
         assertThat(recipients.members()).isEqualTo(4);
         assertThat(recipients.withoutEmail()).containsExactly("Member M3", "Member M4");
+    }
+
+    @Test
+    void theOtherRecipientsAreAddedAfterTheMembersAndAnAddressOfAMemberCountsOnce() {
+        when(userService.findMembers()).thenReturn(List.of(member(1, "Anna@X.org"), member(2, null)));
+        when(extraRecipients.addresses()).thenReturn(List.of("anna@x.org", "outside@y.org"));
+
+        MailingService.Recipients recipients = service.recipients();
+
+        assertThat(recipients.addresses()).containsExactly("Anna@X.org", "outside@y.org");
+        assertThat(recipients.extra()).isEqualTo(1);
+        assertThat(recipients.members()).isEqualTo(2);
+        assertThat(recipients.membersWithoutEmail()).isEqualTo(1);
+    }
+
+    @Test
+    void theMailingAlsoGoesToTheOtherRecipients() throws Exception {
+        when(userService.findMembers()).thenReturn(List.of(member(1, "a@x.org")));
+        when(extraRecipients.addresses()).thenReturn(List.of("outside@y.org"));
+
+        Mailing mailing = service.send("Hello", "<p>Body</p>", sender);
+
+        verify(microsoft).sendMailing(eq("Hello"), anyString(), eq(List.of("list@example.org")), eq(List.of("a@x.org", "outside@y.org")));
+        assertThat(mailing.getRecipientCount()).isEqualTo(2);
     }
 
     @Test
