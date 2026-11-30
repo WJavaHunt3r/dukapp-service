@@ -25,6 +25,14 @@ public class GoalService extends BaseService<Goal, Long> {
         return goalRepository.existsByUserIdAndSeasonYear(userId, seasonYear);
     }
 
+    /**
+     * True for a user without a goal for the next season: for them a round goal above 100 % (which already means
+     * next season's money) counts as 100 % ({@code RoundStatusCalculator.goalPercentage}).
+     */
+    public boolean withoutNextSeasonGoal(Long userId, int seasonYear) {
+        return !hasGoal(userId, seasonYear + 1);
+    }
+
     public Page<Goal> fetchByQuery(Integer seasonYear, Long userId, Pageable pageable) {
         return goalRepository.fetchByQuery(seasonYear, userId, pageable);
     }

@@ -292,4 +292,40 @@ class ReadingPlanServiceTest {
 
         assertThat(serviceOn(LocalDate.of(2026, 10, 25)).describe(plan, user, "en").description()).isEqualTo("Magyar leírás");
     }
+    private static ReadingPlan planOf(long id, String book, LocalDate start, LocalDate end) {
+        ReadingPlan p = new ReadingPlan();
+        p.setId(id);
+        p.setBookKey(book);
+        p.setStartDate(start);
+        p.setEndDate(end);
+        return p;
+    }
+
+    @Test
+    void theCurrentPlanIsTheOneOpenTodayElseTheNewest() {
+        ReadingPlan psalms = planOf(1L, "Ps", LocalDate.of(2026, 10, 21), LocalDate.of(2026, 12, 31));
+        ReadingPlan luke = planOf(2L, "Luke", LocalDate.of(2027, 1, 4), LocalDate.of(2027, 1, 31));
+        when(plans.findByActiveTrueOrderByStartDateDesc()).thenReturn(List.of(luke, psalms));
+
+        // Luke is announced but not started: the psalms, still open, come first
+        assertThat(serviceOn(LocalDate.of(2026, 12, 20)).current(true)).contains(psalms);
+        // between the two: the one coming
+        when(plans.findByActiveTrueOrderByStartDateDesc()).thenReturn(List.of(luke, psalms));
+        assertThat(serviceOn(LocalDate.of(2027, 1, 2)).current(true)).contains(luke);
+        assertThat(serviceOn(LocalDate.of(2027, 1, 10)).current(true)).contains(luke);
+    }
+
+    @Test
+    void appsThatReadOnlyPsalmsAreOfferedOnlyPsalmsPlans() {
+        ReadingPlan psalms = planOf(1L, "Ps", LocalDate.of(2026, 10, 21), LocalDate.of(2026, 12, 31));
+        ReadingPlan old = planOf(3L, null, LocalDate.of(2025, 10, 21), LocalDate.of(2025, 12, 31));
+        ReadingPlan luke = planOf(2L, "Luke", LocalDate.of(2027, 1, 4), LocalDate.of(2027, 1, 31));
+        when(plans.findByActiveTrueOrderByStartDateDesc()).thenReturn(List.of(luke, psalms, old));
+
+        assertThat(serviceOn(LocalDate.of(2027, 1, 10)).current(false)).contains(psalms);
+
+        when(plans.findByActiveTrueOrderByStartDateDesc()).thenReturn(List.of(luke));
+        assertThat(serviceOn(LocalDate.of(2027, 1, 10)).current(false)).isEmpty();
+        assertThat(serviceOn(LocalDate.of(2027, 1, 10)).current(true)).contains(luke);
+    }
 }

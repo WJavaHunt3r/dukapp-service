@@ -55,13 +55,6 @@ public class PaceUserRound extends BaseEntity<PaceUserRound, Long> {
     @Column(name = "MYSHARE_ON_TRACK_POINTS", columnDefinition = "boolean default false")
     private boolean myShareOnTrackPoints;
 
-    /**
-     * False for users who are over 100% this season but have no goal for next season: they are left out of the
-     * round's counts (on-track count, member counts). Their own on-track values are still calculated.
-     */
-    @Column(name = "MEASURED", columnDefinition = "boolean default true")
-    private boolean measured = true;
-
     public void addSamvirkPayment(Integer payment) {
         samvirkPayments += payment;
     }

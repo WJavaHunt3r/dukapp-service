@@ -33,8 +33,11 @@ public record RoundStatusCalculator(
         return Math.max(0, existingCredits);
     }
 
-    /** Over 100% without a goal for next season = not measured in the round. */
-    public static boolean isMeasured(double currentStatusDecimal, boolean hasNextSeasonGoal) {
-        return hasNextSeasonGoal || currentStatusDecimal <= 1.0;
+    /**
+     * The round goal (%) a user is measured against: a goal above 100 % already means next season's money, so for
+     * users without a goal for next season it counts as 100 %. Goals up to 100 % are the same for everyone.
+     */
+    public static double goalPercentage(double roundGoalPercentage, boolean withoutNextSeasonGoal) {
+        return withoutNextSeasonGoal ? Math.min(roundGoalPercentage, 100.0) : roundGoalPercentage;
     }
 }

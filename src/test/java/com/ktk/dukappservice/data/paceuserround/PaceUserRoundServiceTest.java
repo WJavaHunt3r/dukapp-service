@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-/** Users over 100% without next season's goal are not measured in the current round. */
+/** For users without next season's goal a round goal above 100 % counts as 100 %. */
 class PaceUserRoundServiceTest {
     private final PaceUserRoundRepository repository = mock(PaceUserRoundRepository.class);
     private final UserStatusService statuses = mock(UserStatusService.class);
@@ -55,42 +55,52 @@ class PaceUserRoundServiceTest {
         when(statuses.getStatusTotals(status)).thenReturn(new StatusTotals(100, transactions));
     }
 
-    @Test
-    void overHundredPercentWithoutNextYearsGoalIsNotMeasured() {
-        withStatus(1.2, 120);
-
-        service.calculateUserRoundStatus(round, user);
-
-        assertThat(pur.isMeasured()).isFalse();
-        assertThat(pur.isLocalOnTrack()).isTrue();
-        verify(goals).hasGoal(1L, 2027);
+    private void roundGoals(double myShareGoal, double localGoal) {
+        round.setMyShareGoal(myShareGoal);
+        round.setLocalMyShareGoal(localGoal);
     }
 
     @Test
-    void overHundredPercentWithNextYearsGoalIsMeasured() {
-        withStatus(1.2, 120);
-        when(goals.hasGoal(1L, 2027)).thenReturn(true);
-
-        service.calculateUserRoundStatus(round, user);
-
-        assertThat(pur.isMeasured()).isTrue();
-    }
-
-    @Test
-    void upToHundredPercentIsAlwaysMeasured() {
+    void withoutNextSeasonsGoalARoundGoalOverHundredCountsAsHundred() {
+        roundGoals(110.0, 110.0);
         withStatus(1.0, 100);
-        pur.setMeasured(false);
+        when(goals.withoutNextSeasonGoal(1L, 2026)).thenReturn(true);
 
         service.calculateUserRoundStatus(round, user);
 
-        assertThat(pur.isMeasured()).isTrue();
-        verify(goals, never()).hasGoal(any(), any());
+        assertThat(pur.isOnTrack()).isTrue();
+        assertThat(pur.isLocalOnTrack()).isTrue();
+        assertThat(pur.getRoundMyShareGoal()).isZero();
+    }
+
+    @Test
+    void withNextSeasonsGoalTheRoundGoalOverHundredStays() {
+        roundGoals(110.0, 110.0);
+        withStatus(1.0, 100);
+
+        service.calculateUserRoundStatus(round, user);
+
+        assertThat(pur.isOnTrack()).isFalse();
+        assertThat(pur.isLocalOnTrack()).isFalse();
+        assertThat(pur.getRoundMyShareGoal()).isEqualTo(10);
+    }
+
+    @Test
+    void roundGoalsUpToHundredAreTheSameForEveryone() {
+        withStatus(0.85, 85);
+        when(goals.withoutNextSeasonGoal(1L, 2026)).thenReturn(true);
+
+        service.calculateUserRoundStatus(round, user);
+
+        assertThat(pur.isOnTrack()).isTrue();        // 80 %
+        assertThat(pur.isLocalOnTrack()).isFalse();  // 90 %
+        assertThat(pur.getRoundMyShareGoal()).isEqualTo(5);
     }
 
     @Test
     void theRule() {
-        assertThat(RoundStatusCalculator.isMeasured(1.01, false)).isFalse();
-        assertThat(RoundStatusCalculator.isMeasured(1.01, true)).isTrue();
-        assertThat(RoundStatusCalculator.isMeasured(0.5, false)).isTrue();
+        assertThat(RoundStatusCalculator.goalPercentage(110, true)).isEqualTo(100);
+        assertThat(RoundStatusCalculator.goalPercentage(110, false)).isEqualTo(110);
+        assertThat(RoundStatusCalculator.goalPercentage(90, true)).isEqualTo(90);
     }
 }

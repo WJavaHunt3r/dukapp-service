@@ -38,12 +38,14 @@ public class ReadingPlanController {
 
     /**
      * The plan to show, with the caller's progress; 204 when there is none. {@code lang} (e.g. "en") picks the language of
-     * the title and description, the default language when missing or without a translation.
+     * the title and description, the default language when missing or without a translation. {@code books=all} comes from
+     * apps that read any book of the Bible; without it only Psalms plans are offered (older apps show every plan as psalms).
      */
     @GetMapping("/current")
     public ResponseEntity<?> getCurrent(@RequestParam(value = "lang", required = false) String lang,
+                                        @RequestParam(value = "books", required = false) String books,
                                         @AuthenticationPrincipal UserDetails userDetails) {
-        Optional<ReadingPlan> plan = service.current();
+        Optional<ReadingPlan> plan = service.current("all".equals(books));
         if (plan.isEmpty()) {
             return ResponseEntity.noContent().build();
         }

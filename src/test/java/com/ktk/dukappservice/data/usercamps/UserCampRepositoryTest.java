@@ -124,7 +124,7 @@ class UserCampRepositoryTest {
     }
 
     @Test
-    void usersWhoAreNotMeasuredAreLeftOutOfTheRoundCounts() {
+    void theRoundCountsCountEveryoneInTheRound() {
         EntityManager em = SharedEntityManagerCreator.createSharedEntityManager(emf);
         PaceUserRoundRepository rounds = new JpaRepositoryFactory(em).getRepository(PaceUserRoundRepository.class);
         new TransactionTemplate(new JpaTransactionManager(emf)).executeWithoutResult(status -> {
@@ -139,7 +139,7 @@ class UserCampRepositoryTest {
             round.setSamvirkGoal(0);
             round.setSamvirkChurchGoal(0);
             round = em.merge(round);
-            for (boolean measured : new boolean[]{true, true, false}) {
+            for (boolean onTrack : new boolean[]{true, true, false}) {
                 User user = user(em);
                 user.setPaceTeam(team);
                 user = em.merge(user);
@@ -148,17 +148,16 @@ class UserCampRepositoryTest {
                 pur.setRound(round);
                 pur.setRoundCredits(0);
                 pur.setRoundCoins(0.0);
-                pur.setOnTrack(true);
-                pur.setLocalOnTrack(true);
-                pur.setMeasured(measured);
+                pur.setOnTrack(onTrack);
+                pur.setLocalOnTrack(onTrack);
                 em.merge(pur);
             }
             em.flush();
 
-            assertThat(rounds.countAllByRoundAndMeasuredTrue(round)).isEqualTo(2);
-            assertThat(rounds.countByRoundAndLocalOnTrackAndMeasuredTrue(round, true)).isEqualTo(2);
+            assertThat(rounds.countAllByRound(round)).isEqualTo(3);
+            assertThat(rounds.countByRoundAndLocalOnTrack(round, true)).isEqualTo(2);
             assertThat(rounds.countOnTrackByTeamAndRound(team, round)).isEqualTo(2);
-            assertThat(rounds.countByRoundAndTeam(round, team)).isEqualTo(2L);
+            assertThat(rounds.countByRoundAndTeam(round, team)).isEqualTo(3L);
             assertThat(rounds.calculatePaceTeamRoundCoins(team, round)).isZero();
         });
     }

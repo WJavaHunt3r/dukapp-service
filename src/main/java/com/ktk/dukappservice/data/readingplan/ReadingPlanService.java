@@ -58,8 +58,22 @@ public class ReadingPlanService {
         this.clock = clock;
     }
 
-    public Optional<ReadingPlan> current() {
-        return plans.findFirstByActiveTrueOrderByStartDateDesc();
+    /** The book of the first plan, the only one app builds without {@code books=all} can show. */
+    public static final String PSALMS = "Ps";
+
+    /**
+     * The plan to show: of the active plans the newest one open today, else the newest one (not started yet or over).
+     * Without {@code anyBook} only Psalms plans count: app builds before plans of other books show every plan as psalms.
+     */
+    public Optional<ReadingPlan> current(boolean anyBook) {
+        List<ReadingPlan> active = plans.findByActiveTrueOrderByStartDateDesc().stream()
+                .filter(plan -> anyBook || isPsalms(plan))
+                .toList();
+        return active.stream().filter(this::isOpen).findFirst().or(() -> active.stream().findFirst());
+    }
+
+    public static boolean isPsalms(ReadingPlan plan) {
+        return plan.getBookKey() == null || plan.getBookKey().isBlank() || PSALMS.equals(plan.getBookKey());
     }
 
     public ReadingPlan get(Long planId) {

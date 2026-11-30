@@ -1,5 +1,6 @@
 package com.ktk.dukappservice.controllers;
 
+import com.ktk.dukappservice.data.activity.ActivityService;
 import com.ktk.dukappservice.data.rounds.RoundService;
 import com.ktk.dukappservice.data.transactionitems.TransactionItem;
 import com.ktk.dukappservice.data.transactionitems.TransactionItemService;
@@ -29,8 +30,10 @@ public class TransactionsController {
     private final TransactionItemService transactionItemService;
     private final UserService userService;
     private final TransactionServiceUtils transactionServiceUtils;
+    private final ActivityService activityService;
 
-    public TransactionsController(TransactionService transactionService, ModelMapper modelMapper, TransactionItemService transactionItemService, UserService userService, RoundService roundService, TransactionServiceUtils transactionServiceUtils) {
+    public TransactionsController(TransactionService transactionService, ModelMapper modelMapper, TransactionItemService transactionItemService, UserService userService, RoundService roundService, TransactionServiceUtils transactionServiceUtils, ActivityService activityService) {
+        this.activityService = activityService;
         this.transactionService = transactionService;
         this.modelMapper = modelMapper;
         this.transactionItemService = transactionItemService;
@@ -48,13 +51,16 @@ public class TransactionsController {
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('TRANSACTION_MANAGE')")
     public ResponseEntity<?> deleteTransaction(@PathVariable Long id) {
-        if (transactionService.existsById(id)) {
+        Optional<Transaction> transaction = transactionService.findById(id);
+        if (transaction.isPresent()) {
             Iterable<TransactionItem> items = transactionItemService.fetchByQuery(null, null, null, id, null, null, null, null);
             transactionService.deleteById(id);
             transactionItemService.deleteByTransactionId(id);
             for (var item : items) {
                 transactionServiceUtils.updateUserStatus(item.getRound(), item.getUser());
             }
+            // a registered activity's transaction: the activity can be registered (or deleted) again
+            activityService.transactionDeleted(transaction.get());
 
             return ResponseEntity.status(200).body("Delete successful");
         }

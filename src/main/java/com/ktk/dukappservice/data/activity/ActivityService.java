@@ -64,6 +64,23 @@ public class ActivityService extends BaseService<Activity, Long> {
         return new Activity();
     }
 
+    /**
+     * After the transaction of a registered activity was deleted: the activity is no longer registered in the app, so
+     * it can be registered again (or deleted). It stays registered in Teams, so registering it again does not send it
+     * to SharePoint a second time. Returns the activity changed, if any.
+     */
+    public Optional<Activity> transactionDeleted(Transaction transaction) {
+        if (transaction.getActivityId() == null) {
+            return Optional.empty();
+        }
+        return repository.findById(transaction.getActivityId())
+                .filter(Activity::isRegisteredInApp)
+                .map(activity -> {
+                    activity.setRegisteredInApp(false);
+                    return save(activity);
+                });
+    }
+
     public void rollbackTransactions(Long id) {
         transactionItemService.deleteByTransactionId(id);
         transactionService.deleteById(id);
@@ -107,6 +124,7 @@ public class ActivityService extends BaseService<Activity, Long> {
         transaction.setAccount(activity.getAccount());
         transaction.setTransactionType(activity.getTransactionType());
         transaction.setName(activity.getDescription());
+        transaction.setActivityId(activity.getId());
 
         return transactionService.save(transaction);
     }

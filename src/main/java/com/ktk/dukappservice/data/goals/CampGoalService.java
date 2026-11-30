@@ -22,7 +22,7 @@ import java.util.*;
  * create missing goals, update goals that differ, leave equal ones; goals of users without such registrations
  * (or whose prices add up to 0) are listed and left alone. Running it again only changes what changed since.
  * After writing, the users' statuses of that season are created or recalculated, and so is their status in the
- * current round (whether they are measured there depends on next year's goal, see {@code PaceUserRoundService}).
+ * current round (without next season's goal a user counts as on track there, see {@code GoalService}).
  */
 @Service
 public class CampGoalService {

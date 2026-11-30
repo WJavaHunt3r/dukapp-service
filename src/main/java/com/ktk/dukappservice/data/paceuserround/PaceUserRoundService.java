@@ -55,7 +55,7 @@ public class PaceUserRoundService extends BaseService<PaceUserRound, Long> {
     }
 
     public Integer countByRound(Round r){
-        return repository.countAllByRoundAndMeasuredTrue(r);
+        return repository.countAllByRound(r);
     }
 
     public Integer calculatePaceTeamRoundCoins(PaceTeam t, Round round) {
@@ -140,11 +140,13 @@ public class PaceUserRoundService extends BaseService<PaceUserRound, Long> {
         StatusTotals totals = userStatusService.getStatusTotals(status);
         Integer credits = transactionItemService.sumCreditsByUserAndRound(pur.getUser(), pur.getRound());
 
+        // Without a goal for next season a round goal above 100 % counts as 100 % (RoundStatusCalculator.goalPercentage)
+        boolean noNextGoal = goalService.withoutNextSeasonGoal(pur.getUser().getId(), pur.getRound().getSeason().getSeasonYear());
         RoundStatusCalculator calculator = new RoundStatusCalculator(
                 totals.goal(),
                 totals.transactions(),
-                pur.getRound().getLocalMyShareGoal(),
-                pur.getRound().getMyShareGoal(),
+                RoundStatusCalculator.goalPercentage(pur.getRound().getLocalMyShareGoal(), noNextGoal),
+                RoundStatusCalculator.goalPercentage(pur.getRound().getMyShareGoal(), noNextGoal),
                 status.getStatus(),
                 credits == null ? 0 : credits
         );
@@ -153,9 +155,6 @@ public class PaceUserRoundService extends BaseService<PaceUserRound, Long> {
         pur.setOnTrack(calculator.isOnTrack());
         pur.setLocalOnTrack(calculator.isLocalOnTrack());
         pur.setRoundCredits(calculator.resolveCredits());
-        int seasonYear = pur.getRound().getSeason().getSeasonYear();
-        pur.setMeasured(RoundStatusCalculator.isMeasured(status.getStatus(),
-                status.getStatus() <= 1.0 || goalService.hasGoal(pur.getUser().getId(), seasonYear + 1)));
         pur.setRoundCoins(0.0); // Reset or apply logic as needed
 
         // 4. Save
@@ -163,7 +162,7 @@ public class PaceUserRoundService extends BaseService<PaceUserRound, Long> {
     }
 
     public int getOnTrackCountByRound(Round r){
-        return repository.countByRoundAndLocalOnTrackAndMeasuredTrue(r, true);
+        return repository.countByRoundAndLocalOnTrack(r, true);
     }
 
     @Override

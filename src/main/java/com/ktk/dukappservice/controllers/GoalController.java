@@ -88,7 +88,7 @@ public class GoalController {
         if (currentRound != null && currentRound.getSeason().getSeasonYear().equals(season.get().getSeasonYear())) {
             userRoundService.createPaceUserRound(user.get());
         } else if (currentRound != null) {
-            // A goal for another season (next year's) decides whether the user is measured in the current round
+            // Next season's goal decides whether the user counts as on track in the current round
             userRoundService.calculateUserRoundStatus(currentRound, user.get());
         }
 

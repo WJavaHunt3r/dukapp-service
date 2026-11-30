@@ -42,4 +42,12 @@ public class Transaction extends BaseEntity<Transaction, Long> {
     @Column(name = "TRANSACTION_TYPE")
     @Enumerated(EnumType.STRING)
     private TransactionType transactionType;
+
+    /**
+     * The activity this transaction was made from when it was registered ({@code POST /api/activity/{id}/register}),
+     * null for transactions made by hand and for those registered before this column existed. Deleting the
+     * transaction marks that activity as not registered again ({@code ActivityService.transactionDeleted}).
+     */
+    @Column(name = "ACTIVITY")
+    private Long activityId;
 }

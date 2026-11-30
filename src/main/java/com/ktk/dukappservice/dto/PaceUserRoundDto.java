@@ -28,7 +28,4 @@ public class PaceUserRoundDto {
     private boolean onTrack;
 
     private boolean localOnTrack;
-
-    /** False: over 100% without next season's goal, left out of the round's counts. */
-    private boolean measured = true;
 }
