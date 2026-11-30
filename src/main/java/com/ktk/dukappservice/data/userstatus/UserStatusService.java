@@ -89,7 +89,9 @@ public class UserStatusService extends BaseService<UserStatus, Long> {
             int transition = Math.max(lastYearStatus.get().getTransition(), 0);
             transactions += transition;
         } else {
-            transactions += us.getUser().getBaseMyShareCredit();
+            // Users who signed up in the app have no base credit
+            Integer base = us.getUser().getBaseMyShareCredit();
+            transactions += base == null ? 0 : base;
         }
         Optional<Goal> userGoal = goalService.findByUserAndSeasonYear(us.getUser(), us.getSeason().getSeasonYear());
         if (userGoal.isEmpty()) return;

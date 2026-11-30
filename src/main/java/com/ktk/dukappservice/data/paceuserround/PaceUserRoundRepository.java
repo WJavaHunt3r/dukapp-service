@@ -17,21 +17,14 @@ public interface PaceUserRoundRepository extends JpaRepository<PaceUserRound, Lo
     @Query("SELECT sum(ur.roundCoins) FROM PaceUserRound ur WHERE ur.round.activeRound = true and ur.user = ?1 AND ur.round.season.seasonYear = ?2 ")
     Double sumByUserAndSeason(User u, Integer seasonYear);
 
-    @Query(value = "SELECT COUNT(ur.id) FROM user_status us "
-            + "RIGHT JOIN public.pace_user_rounds ur ON ur.id = us.users "
-            + "LEFT JOIN public.users u ON u.id = ur.users "
-            + "WHERE u.pace_teams = ?2 AND ur.rounds = ?1 ",
-            nativeQuery = true)
-    int countByRoundAndTeam(Round r, PaceTeam t);
+    /** The team's measured members in the round. */
+    @Query("SELECT COUNT(ur) FROM PaceUserRound ur WHERE ur.round = ?1 AND ur.user.paceTeam = ?2 AND ur.measured = true")
+    long countByRoundAndTeam(Round r, PaceTeam t);
 
 
-    int countByRoundAndLocalOnTrack(Round r, boolean onTrack);
+    int countByRoundAndLocalOnTrackAndMeasuredTrue(Round r, boolean onTrack);
 
-    @Query(value = "SELECT sum(ur.round_coins) FROM user_status us "
-            + "RIGHT JOIN public.pace_user_rounds ur ON ur.id = us.users "
-            + "LEFT JOIN public.users u ON u.id = ur.users "
-            + "WHERE u.pace_teams = ?1 AND ur.rounds = ?2 ",
-            nativeQuery = true)
+    @Query("SELECT CAST(SUM(ur.roundCoins) AS Integer) FROM PaceUserRound ur WHERE ur.user.paceTeam = ?1 AND ur.round = ?2")
     Integer calculatePaceTeamRoundCoins(PaceTeam t, Round round);
 
     @Query("SELECT sum(ur.samvirkPayments) FROM PaceUserRound  ur where ur.user.paceTeam = ?1 " +
@@ -44,8 +37,8 @@ public interface PaceUserRoundRepository extends JpaRepository<PaceUserRound, Lo
             " AND ( ur.user.paceTeam.id = ?4 OR ?4 IS NULL) ")
     List<PaceUserRound> findByQuery(Long userId, Long roundId, Integer seasonYear, Long paceTeamId);
 
-    @Query("SELECT count(ur) FROM PaceUserRound ur WHERE ur.round = ?2 and ur.user.paceTeam = ?1 AND ur.onTrack = true ")
+    @Query("SELECT count(ur) FROM PaceUserRound ur WHERE ur.round = ?2 and ur.user.paceTeam = ?1 AND ur.onTrack = true AND ur.measured = true ")
     Integer countOnTrackByTeamAndRound(PaceTeam team, Round round);
 
-    Integer countAllByRound(Round r);
+    Integer countAllByRoundAndMeasuredTrue(Round r);
 }

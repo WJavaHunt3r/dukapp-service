@@ -32,4 +32,9 @@ public record RoundStatusCalculator(
     public int resolveCredits() {
         return Math.max(0, existingCredits);
     }
+
+    /** Over 100% without a goal for next season = not measured in the round. */
+    public static boolean isMeasured(double currentStatusDecimal, boolean hasNextSeasonGoal) {
+        return hasNextSeasonGoal || currentStatusDecimal <= 1.0;
+    }
 }

@@ -1,5 +1,6 @@
 package com.ktk.dukappservice.data.paceuserround;
 
+import com.ktk.dukappservice.data.goals.GoalService;
 import com.ktk.dukappservice.data.paceteam.PaceTeam;
 import com.ktk.dukappservice.data.rounds.Round;
 import com.ktk.dukappservice.data.rounds.RoundService;
@@ -25,8 +26,11 @@ public class PaceUserRoundService extends BaseService<PaceUserRound, Long> {
     private final RoundService roundService;
     private final UserStatusService userStatusService;
     private final UserService userService;
+    private final GoalService goalService;
 
-    public PaceUserRoundService(PaceUserRoundRepository repository, TransactionItemService transactionItemService, RoundService roundService, UserStatusService userStatusService, UserService userService) {
+    public PaceUserRoundService(PaceUserRoundRepository repository, TransactionItemService transactionItemService, RoundService roundService, UserStatusService userStatusService, UserService userService,
+                                GoalService goalService) {
+        this.goalService = goalService;
         this.repository = repository;
         this.transactionItemService = transactionItemService;
         this.roundService = roundService;
@@ -47,11 +51,11 @@ public class PaceUserRoundService extends BaseService<PaceUserRound, Long> {
     }
 
     public int countByRoundAndTeam(Round r, PaceTeam t) {
-        return repository.countByRoundAndTeam(r, t);
+        return (int) repository.countByRoundAndTeam(r, t);
     }
 
     public Integer countByRound(Round r){
-        return repository.countAllByRound(r);
+        return repository.countAllByRoundAndMeasuredTrue(r);
     }
 
     public Integer calculatePaceTeamRoundCoins(PaceTeam t, Round round) {
@@ -149,6 +153,9 @@ public class PaceUserRoundService extends BaseService<PaceUserRound, Long> {
         pur.setOnTrack(calculator.isOnTrack());
         pur.setLocalOnTrack(calculator.isLocalOnTrack());
         pur.setRoundCredits(calculator.resolveCredits());
+        int seasonYear = pur.getRound().getSeason().getSeasonYear();
+        pur.setMeasured(RoundStatusCalculator.isMeasured(status.getStatus(),
+                status.getStatus() <= 1.0 || goalService.hasGoal(pur.getUser().getId(), seasonYear + 1)));
         pur.setRoundCoins(0.0); // Reset or apply logic as needed
 
         // 4. Save
@@ -156,7 +163,7 @@ public class PaceUserRoundService extends BaseService<PaceUserRound, Long> {
     }
 
     public int getOnTrackCountByRound(Round r){
-        return repository.countByRoundAndLocalOnTrack(r, true);
+        return repository.countByRoundAndLocalOnTrackAndMeasuredTrue(r, true);
     }
 
     @Override

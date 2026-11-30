@@ -21,6 +21,10 @@ public class GoalService extends BaseService<Goal, Long> {
         return goalRepository.findByUserAndSeasonSeasonYearOrUserSpouse(user, year);
     }
 
+    public boolean hasGoal(Long userId, Integer seasonYear) {
+        return goalRepository.existsByUserIdAndSeasonYear(userId, seasonYear);
+    }
+
     public Page<Goal> fetchByQuery(Integer seasonYear, Long userId, Pageable pageable) {
         return goalRepository.fetchByQuery(seasonYear, userId, pageable);
     }

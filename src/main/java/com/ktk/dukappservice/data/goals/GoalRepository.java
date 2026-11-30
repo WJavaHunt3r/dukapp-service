@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -22,4 +23,10 @@ public interface GoalRepository extends JpaRepository<Goal, Long> {
                     " (g.user.id = ?2 OR ?2 IS NULL) " +
                     " AND (g.season.seasonYear = ?1 OR ?1 IS NULL) " )
     Page<Goal> fetchByQuery(Integer seasonYear,Long userId, Pageable pageable);
+
+    @Query("SELECT g FROM Goal g JOIN FETCH g.user WHERE g.season.seasonYear = ?1")
+    List<Goal> findAllBySeasonYear(Integer seasonYear);
+
+    @Query("SELECT COUNT(g) > 0 FROM Goal g WHERE g.user.id = ?1 AND g.season.seasonYear = ?2")
+    boolean existsByUserIdAndSeasonYear(Long userId, Integer seasonYear);
 }

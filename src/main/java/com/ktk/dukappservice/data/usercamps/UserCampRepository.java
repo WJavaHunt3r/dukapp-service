@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 
 @Repository
@@ -19,5 +20,18 @@ public interface UserCampRepository extends JpaRepository<UserCamp, Long> {
             " AND ( c.season = ?3 or ?3 IS NULL ) " +
             " AND ( uc.participates = ?4 or ?4 IS NULL )")
     List<UserCamp> fetchByQuery(User user, Camp camp, Season season, Boolean participates);
+
+    boolean existsByCamp(Camp camp);
+
+    boolean existsByUserAndCamp(User user, Camp camp);
+
+    /** The registrations already made for these camps, as {@code [userId, campId]} pairs. */
+    @Query("SELECT uc.user.id, uc.camp.id FROM UserCamp uc WHERE uc.camp.id IN ?1")
+    List<Object[]> findUserAndCampIds(Collection<Long> campIds);
+
+    /** Per user, the sum of the prices of the camps they take part in, in a season: {@code [userId, sum, count]}. */
+    @Query("SELECT uc.user.id, SUM(uc.price), COUNT(uc) FROM UserCamp uc WHERE uc.camp.season.seasonYear = ?1 " +
+            " AND uc.participates = true GROUP BY uc.user.id")
+    List<Object[]> sumPricesPerUser(Integer seasonYear);
 
 }
