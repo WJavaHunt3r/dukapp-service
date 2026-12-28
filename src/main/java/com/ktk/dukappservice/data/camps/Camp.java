@@ -1,5 +1,6 @@
 package com.ktk.dukappservice.data.camps;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.ktk.dukappservice.data.BaseEntity;
 import com.ktk.dukappservice.data.seasons.Season;
 import lombok.Getter;
@@ -53,4 +54,12 @@ public class Camp extends BaseEntity<Camp, Long> {
     @NotNull
     @Column(name = "O18_LOCAL_FEE", columnDefinition = "integer default 0")
     private Integer o18LocalFee;
+
+    /**
+     * Not a real camp: its registrations are what users still owe from the previous season, made by
+     * {@code ShortfallService}. Never set or changed through the API.
+     */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @Column(name = "LEFTOVER", columnDefinition = "boolean default false")
+    private boolean leftover;
 }

@@ -31,18 +31,24 @@ public class CampService extends BaseService<Camp, Long> {
     @Transactional
     public Camp create(Camp camp) {
         camp.setId(null);
+        camp.setLeftover(false);
         return save(validated(camp));
     }
 
     @Transactional
     public Camp update(Long campId, Camp camp) {
-        if (campId == null || !campRepository.existsById(campId)) {
+        Camp existing = campId == null ? null : campRepository.findById(campId).orElse(null);
+        if (existing == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No camp with id: " + campId);
+        }
+        if (existing.isLeftover()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Last season's shortfall is booked automatically");
         }
         if (camp.getId() != null && !camp.getId().equals(campId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid campId");
         }
         camp.setId(campId);
+        camp.setLeftover(false);
         return save(validated(camp));
     }
 

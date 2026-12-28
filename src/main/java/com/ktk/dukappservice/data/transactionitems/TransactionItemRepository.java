@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @Repository
 public interface TransactionItemRepository extends JpaRepository<TransactionItem, Long> {
@@ -22,11 +23,16 @@ public interface TransactionItemRepository extends JpaRepository<TransactionItem
     @Query("SELECT SUM(ti.points) FROM TransactionItem ti where ti.round.season.seasonYear = ?2 and ti.user = ?1 ")
     Double sumPointsByUserAndSeasonYear(User user,Integer seasonYear);
 
-    @Query("SELECT SUM(ti.credit) FROM TransactionItem ti where ti.round = ?2 and ti.user = ?1 ")
+    /** Without the carry-over from last season, which is not credit of the round it is booked in. */
+    @Query("SELECT SUM(ti.credit) FROM TransactionItem ti where ti.round = ?2 and ti.user = ?1 and ti.transactionType <> 'CARRY_OVER' ")
     Integer sumCreditsByUserAndRound(User user, Round r);
 
-    @Query("SELECT SUM(ti.credit) FROM TransactionItem ti where ti.round.season.seasonYear = ?2 and ti.user = ?1 and ti.account = ?3")
+    /** Without the carry-over from last season, which {@code UserStatusService} works out itself. */
+    @Query("SELECT SUM(ti.credit) FROM TransactionItem ti where ti.round.season.seasonYear = ?2 and ti.user = ?1 and ti.account = ?3 and ti.transactionType <> 'CARRY_OVER' ")
     Integer sumCreditByUserAndSeasonYear(User user, Integer seasonYear, Account account);
+
+    @Query("SELECT ti FROM TransactionItem ti JOIN FETCH ti.round r WHERE ti.user = ?1 AND r.season.seasonYear = ?2 AND ti.transactionType = ?3 ORDER BY ti.id")
+    List<TransactionItem> findByUserAndSeasonYearAndType(User user, Integer seasonYear, TransactionType type);
 
     Integer countByTransactionId(Long id);
 

@@ -7,6 +7,7 @@ import com.ktk.dukappservice.data.teams.Team;
 import com.ktk.dukappservice.data.transactionitems.TransactionItem;
 import com.ktk.dukappservice.data.transactionitems.TransactionItemService;
 import com.ktk.dukappservice.enums.Account;
+import com.ktk.dukappservice.enums.TransactionType;
 import com.ktk.dukappservice.enums.Role;
 import com.ktk.dukappservice.service.BaseService;
 import org.springframework.beans.factory.annotation.Value;
@@ -181,7 +182,7 @@ public class UserService extends BaseService<User, Long> {
     }
 
     private void addTransaction(TransactionItem t, User u) {
-        if (t.getAccount().equals(Account.MYSHARE)) {
+        if (t.getAccount().equals(Account.MYSHARE) && t.getTransactionType() != TransactionType.CARRY_OVER) {
             u.setCurrentMyShareCredit(u.getCurrentMyShareCredit() + t.getCredit());
         }
     }

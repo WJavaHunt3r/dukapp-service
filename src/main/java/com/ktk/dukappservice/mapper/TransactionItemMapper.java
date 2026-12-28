@@ -2,6 +2,7 @@ package com.ktk.dukappservice.mapper;
 
 import com.ktk.dukappservice.data.transactionitems.TransactionItem;
 import com.ktk.dukappservice.dto.TransactionItemDto;
+import com.ktk.dukappservice.enums.TransactionType;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 
@@ -14,6 +15,7 @@ public class TransactionItemMapper extends BaseMapper<TransactionItem, Transacti
     @Override
     public TransactionItemDto entityToDto(TransactionItem entity) {
         TransactionItemDto dto = modelMapper.map(entity, TransactionItemDto.class);
+        dto.setTransactionType(TransactionType.forClients(entity.getTransactionType()));
         dto.setUserId(entity.getUser().getId());
         dto.setCreateUserId(entity.getCreateUser().getId());
         dto.setUserName(entity.getUser().getFullName());

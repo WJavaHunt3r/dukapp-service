@@ -29,10 +29,14 @@ public class TransactionServiceUtils {
     public void updateUserStatus(Round round, User user) {
         userStatusService.calculateUserStatus(user, round.getSeason());
         paceUserRoundService.calculateUserRoundStatus(round, user);
+        paceUserRoundService.calculateCurrentRoundAfter(round, user);
         // The spouse shares the couple's status, so their round status changes too
         if (user.getSpouseId() != null) {
             userService.findById(user.getSpouseId())
-                    .ifPresent(spouse -> paceUserRoundService.calculateUserRoundStatus(round, spouse));
+                    .ifPresent(spouse -> {
+                        paceUserRoundService.calculateUserRoundStatus(round, spouse);
+                        paceUserRoundService.calculateCurrentRoundAfter(round, spouse);
+                    });
         }
     }
 

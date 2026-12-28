@@ -133,7 +133,7 @@ public class CampGoalService {
             Integer current = goal == null ? null : goal.getGoal();
             long[] sum = sums.get(userId);
             int camps = sum == null ? 0 : (int) sum[1];
-            if (sum == null || sum[0] <= 0) {
+            if (sum == null || sum[0] <= 0 || camps == 0) {
                 if (goal != null) {
                     changes.add(new GoalChange(userId, name(user), myShareId(user), current, null, camps, Action.NO_CAMPS));
                 }

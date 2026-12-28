@@ -12,14 +12,16 @@ import java.util.Optional;
 @Repository
 public interface CampRepository extends JpaRepository<Camp, Long> {
 
-    /** The count query must count ({@code COUNT}); it is only run when there are more camps than fit on a page. */
+    /** Without the "Hátralék" camps. The count query must count ({@code COUNT}); it is only run when there are more camps than fit on a page. */
     @Query(value = "SELECT r FROM Camp r join fetch r.season where " +
-            " (r.season.seasonYear = ?1 OR ?1 IS NULL) ",
+            " (r.season.seasonYear = ?1 OR ?1 IS NULL) AND r.leftover = false ",
             countQuery = "SELECT COUNT(r) FROM Camp r where " +
-                    " (r.season.seasonYear = ?1 OR ?1 IS NULL) ")
+                    " (r.season.seasonYear = ?1 OR ?1 IS NULL) AND r.leftover = false ")
     Page<Camp> fetchByQuery(Integer season, Pageable pageable);
 
     Optional<Camp> findByCampName(String name);
+
+    Optional<Camp> findFirstByLeftoverTrueAndSeasonSeasonYearOrderById(Integer seasonYear);
 
     /** A season's camps in date order (with their season). */
     @Query("SELECT c FROM Camp c JOIN FETCH c.season s WHERE s.seasonYear = ?1 ORDER BY c.campDate, c.id")

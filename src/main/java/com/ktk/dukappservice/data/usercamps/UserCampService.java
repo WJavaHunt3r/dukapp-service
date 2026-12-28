@@ -62,6 +62,7 @@ public class UserCampService extends BaseService<UserCamp, Long> {
         if (!manager && !actor.getId().equals(userCamp.getUser().getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Permission denied!");
         }
+        notLeftover(userCamp.getCamp());
         if (manager) {
             if (campId != null && !campId.equals(userCamp.getCamp().getId())) {
                 Camp camp = findCamp(campId);
@@ -85,6 +86,7 @@ public class UserCampService extends BaseService<UserCamp, Long> {
         }
         UserCamp userCamp = userCampRepository.findById(userCampId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No userCamp with id: " + userCampId));
+        notLeftover(userCamp.getCamp());
         userCampRepository.delete(userCamp);
     }
 
@@ -92,8 +94,17 @@ public class UserCampService extends BaseService<UserCamp, Long> {
         if (campId == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Camp is missing");
         }
-        return campRepository.findById(campId)
+        Camp camp = campRepository.findById(campId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No camp with id: " + campId));
+        notLeftover(camp);
+        return camp;
+    }
+
+    /** The goal contains the price of these registrations, so only {@code ShortfallService} may change them. */
+    private static void notLeftover(Camp camp) {
+        if (camp.isLeftover()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Last season's shortfall is booked automatically");
+        }
     }
 
     private static int validPrice(int price) {

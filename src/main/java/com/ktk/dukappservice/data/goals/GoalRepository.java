@@ -1,9 +1,11 @@
 package com.ktk.dukappservice.data.goals;
 
 import com.ktk.dukappservice.data.users.User;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
@@ -26,6 +28,10 @@ public interface GoalRepository extends JpaRepository<Goal, Long> {
 
     @Query("SELECT g FROM Goal g JOIN FETCH g.user WHERE g.season.seasonYear = ?1")
     List<Goal> findAllBySeasonYear(Integer seasonYear);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT g FROM Goal g WHERE g.user.id = ?1 AND g.season.seasonYear = ?2")
+    Optional<Goal> findForUpdate(Long userId, Integer seasonYear);
 
     @Query("SELECT COUNT(g) > 0 FROM Goal g WHERE g.user.id = ?1 AND g.season.seasonYear = ?2")
     boolean existsByUserIdAndSeasonYear(Long userId, Integer seasonYear);

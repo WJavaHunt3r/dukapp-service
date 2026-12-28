@@ -100,6 +100,18 @@ public class PaceUserRoundService extends BaseService<PaceUserRound, Long> {
         });
     }
 
+    /**
+     * After a change in an earlier season: its leftover is part of the current season's credit
+     * ({@code CarryOverService}), so the current round changes too.
+     */
+    public void calculateCurrentRoundAfter(Round changed, User u) {
+        Round current = roundService.getCurrentRound();
+        if (current != null && current.getSeason().getSeasonYear() > changed.getSeason().getSeasonYear()
+                && userStatusService.findByUserIdAndSeason(u.getId(), current.getSeason().getSeasonYear()).isPresent()) {
+            calculateUserRoundStatus(current, u);
+        }
+    }
+
     public void createPaceUserRound(User u) {
         var usr = findByUserAndRound(u, roundService.getCurrentRound());
         if (usr.isPresent()) {

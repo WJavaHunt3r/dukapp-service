@@ -71,6 +71,9 @@ public class TransactionItemsController {
 
     /** Creates one item; on success adds its description to {@code created} under the item's user. */
     private ResponseEntity<?> createItem(TransactionItemDto transactionItem, User createUser, Map<Long, List<String>> created) {
+        if (transactionItem.getTransactionType() == TransactionType.CARRY_OVER) {
+            return ResponseEntity.status(400).body("The carry-over is booked automatically.");
+        }
         Optional<Transaction> transaction = transactionService.findById(transactionItem.getTransactionId());
         if (transaction.isEmpty()) {
             return ResponseEntity.status(400).body("No transaction found with id: " + transactionItem.getTransactionId());

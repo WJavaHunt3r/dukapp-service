@@ -76,7 +76,7 @@ public class CampRegistrationImportService {
                 rows.add(new Row(i + 1, text, myShareId, campId, null, null, null, null, false, false, RowStatus.INVALID));
                 continue;
             }
-            Optional<Camp> camp = camps.computeIfAbsent(campId, campRepository::findById);
+            Optional<Camp> camp = camps.computeIfAbsent(campId, id -> campRepository.findById(id).filter(c -> !c.isLeftover()));
             Optional<User> user = users.computeIfAbsent(myShareId, userRepository::findByMyShareID);
             if (user.isEmpty()) {
                 rows.add(new Row(i + 1, text, myShareId, campId, null, null, camp.map(Camp::getCampName).orElse(null),

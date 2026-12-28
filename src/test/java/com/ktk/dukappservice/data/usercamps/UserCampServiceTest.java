@@ -72,6 +72,24 @@ class UserCampServiceTest {
         assertThat(registered.isParticipates()).isTrue();
     }
 
+    /** The goal contains the price of these registrations, so nobody changes them by hand. */
+    @Test
+    void lastSeasonsShortfallCantBeChangedByHand() {
+        camp.setLeftover(true);
+        User manager = user(1L, true);
+        UserCamp owed = new UserCamp();
+        owed.setUser(manager);
+        owed.setCamp(camp);
+        owed.setPrice(100);
+        when(userCamps.findById(7L)).thenReturn(Optional.of(owed));
+
+        assertStatus(catchThrowable(() -> service.register(manager, manager, 5L, null, true)), HttpStatus.CONFLICT);
+        assertStatus(catchThrowable(() -> service.update(manager, 7L, null, 0, false)), HttpStatus.CONFLICT);
+        assertStatus(catchThrowable(() -> service.delete(manager, 7L)), HttpStatus.CONFLICT);
+        assertStatus(catchThrowable(() -> campService.update(5L, new Camp())), HttpStatus.CONFLICT);
+        assertThat(owed.getPrice()).isEqualTo(100);
+    }
+
     @Test
     void managersRegisterOthersWithACustomPrice() {
         UserCamp registered = service.register(user(1L, true), user(2L, false), 5L, 12345, true);

@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -21,6 +22,10 @@ public interface RoundRepository extends JpaRepository<Round, Long> {
 
     @Query("SELECT COUNT(r) FROM Round r WHERE r.id <> ?3 AND r.season.id = ?1 AND r.roundNumber = ?2")
     long countWithNumber(Long seasonId, Integer roundNumber, Long exceptId);
+
+    /** A season's rounds in order, without those set inactive. */
+    @Query("SELECT r FROM Round r WHERE r.season.seasonYear = ?1 AND (r.activeRound IS NULL OR r.activeRound = true) ORDER BY r.roundNumber, r.id")
+    List<Round> findActiveOfSeason(Integer seasonYear, Pageable pageable);
 
     @Query("SELECT r FROM Round r order by r.id desc limit 1")
     Round getLastRound();

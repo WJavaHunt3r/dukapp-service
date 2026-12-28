@@ -9,6 +9,7 @@ import com.ktk.dukappservice.data.transactions.TransactionService;
 import com.ktk.dukappservice.data.users.User;
 import com.ktk.dukappservice.data.users.UserService;
 import com.ktk.dukappservice.dto.TransactionDto;
+import com.ktk.dukappservice.enums.TransactionType;
 import com.ktk.dukappservice.service.TransactionServiceUtils;
 import jakarta.validation.Valid;
 import org.modelmapper.ModelMapper;
@@ -94,6 +95,7 @@ public class TransactionsController {
 
     private TransactionDto convertToDto(Transaction transaction) {
         TransactionDto dto = modelMapper.map(transaction, TransactionDto.class);
+        dto.setTransactionType(TransactionType.forClients(transaction.getTransactionType()));
         dto.setTransactionCount(transactionItemService.countByTransactionId(transaction.getId()));
         return dto;
     }

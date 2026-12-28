@@ -19,7 +19,8 @@ class UserStatusServiceTest {
     private final UserStatusRepository repository = mock(UserStatusRepository.class);
     private final GoalService goals = mock(GoalService.class);
     private final TransactionItemService items = mock(TransactionItemService.class);
-    private final UserStatusService service = new UserStatusService(repository, goals, items, mock(SeasonService.class));
+    private final UserStatusService service = new UserStatusService(repository, goals, items, mock(SeasonService.class),
+            mock(CarryOverService.class), mock(ShortfallService.class));
 
     /** Next season's goal for a user who signed up in the app: no status this season and no base credit. */
     @Test

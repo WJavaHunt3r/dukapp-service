@@ -62,7 +62,9 @@ public class CampOverviewService {
                 .collect(Collectors.toMap(uc -> uc.getCamp().getId(), Function.identity(), (a, b) -> a));
         List<CampOverviewDto.Season> seasons = new ArrayList<>();
         for (Integer year : years) {
-            List<Camp> seasonCamps = camps.findBySeasonYear(year);
+            // What is owed from last season is only shown to those who owe something
+            List<Camp> seasonCamps = camps.findBySeasonYear(year).stream()
+                    .filter(camp -> !camp.isLeftover() || mine.containsKey(camp.getId())).toList();
             if (seasonCamps.isEmpty()) continue;
             List<CampOverviewDto.CampEntry> entries = seasonCamps.stream().map(camp -> entry(camp, user, mine.get(camp.getId()))).toList();
             int total = entries.stream().filter(CampOverviewDto.CampEntry::participates).mapToInt(CampOverviewDto.CampEntry::price).sum();

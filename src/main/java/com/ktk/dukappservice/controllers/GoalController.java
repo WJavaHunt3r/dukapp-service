@@ -142,6 +142,8 @@ public class GoalController {
             us.ifPresent(u -> userStatusService.deleteById(u.getId()));
 //            userRoundService.deleteByUserAndSeason(g.get().getUser(), g.get().getSeason());
             goalService.deleteById(id);
+            // Without a status the season's carry-over item goes; next season's carry-over changes with the goal
+            userStatusService.calculateUserStatus(g.get().getUser(), g.get().getSeason());
             Round currentRound = roundService.getCurrentRound();
             if (currentRound != null) {
                 userRoundService.calculateUserRoundStatus(currentRound, g.get().getUser());
