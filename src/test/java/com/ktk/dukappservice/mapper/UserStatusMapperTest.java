@@ -78,4 +78,30 @@ class UserStatusMapperTest {
         assertThat(dto.getToLocalOnTrack()).isEqualTo(60);
         verifyNoInteractions(goalRepository);
     }
+
+    @Test
+    void theCardGetsTheRoundsGoalInPercentAndCredit() {
+        round.setRoundNumber(4);
+        round.setEndDateTime(java.time.LocalDateTime.of(2026, 4, 30, 23, 59));
+        when(statuses.getStatusTotals(status)).thenReturn(new StatusTotals(200, 50));
+
+        UserStatusDto dto = mapper.entityToDto(status, round);
+
+        assertThat(dto.getRoundNumber()).isEqualTo(4);
+        assertThat(dto.getRoundEndDate()).isEqualTo(java.time.LocalDate.of(2026, 4, 30));
+        assertThat(dto.getRoundGoalPercent()).isEqualTo(90.0);
+        assertThat(dto.getRoundGoalCredit()).isEqualTo(180);
+        assertThat(dto.getTotalGoal()).isEqualTo(200);
+        assertThat(dto.getTotalTransactions()).isEqualTo(50);
+        assertThat(dto.isSharedWithSpouse()).isTrue();
+        assertThat(dto.getToLocalOnTrack()).isEqualTo(130);
+    }
+
+    @Test
+    void withoutSpouseTheTotalsAreTheUsersOwn() {
+        UserStatusDto dto = mapper.entityToDto(status, round);
+
+        assertThat(dto.isSharedWithSpouse()).isFalse();
+        assertThat(dto.getRoundGoalCredit()).isEqualTo(90);
+    }
 }

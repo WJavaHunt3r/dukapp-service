@@ -21,6 +21,10 @@ public interface UserCampRepository extends JpaRepository<UserCamp, Long> {
             " AND ( uc.participates = ?4 or ?4 IS NULL )")
     List<UserCamp> fetchByQuery(User user, Camp camp, Season season, Boolean participates);
 
+    /** A user's registrations for the camps of these seasons. */
+    @Query("SELECT uc FROM UserCamp uc JOIN FETCH uc.camp c JOIN FETCH c.season s WHERE uc.user.id = ?1 AND s.seasonYear IN ?2")
+    List<UserCamp> findByUserIdAndSeasonYears(Long userId, Collection<Integer> seasonYears);
+
     boolean existsByCamp(Camp camp);
 
     boolean existsByUserAndCamp(User user, Camp camp);

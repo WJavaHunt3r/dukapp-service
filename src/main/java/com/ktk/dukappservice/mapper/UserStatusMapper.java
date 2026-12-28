@@ -49,6 +49,13 @@ public class UserStatusMapper {
         int toLocalOnTrack = (int) localRoundGoal - totals.transactions();
         dto.setToOnTrack(Math.max(toOnTrack, 0));
         dto.setToLocalOnTrack(Math.max(toLocalOnTrack, 0));
+        dto.setRoundNumber(round.getRoundNumber());
+        dto.setRoundEndDate(round.getEndDateTime() == null ? null : round.getEndDateTime().toLocalDate());
+        dto.setRoundGoalPercent(localMyShareGoal);
+        dto.setRoundGoalCredit((int) localRoundGoal);
+        dto.setTotalGoal(totals.goal());
+        dto.setTotalTransactions(totals.transactions());
+        dto.setSharedWithSpouse(totals.goal() != entity.getGoal() || totals.transactions() != entity.getTransactions());
         return dto;
     }
 

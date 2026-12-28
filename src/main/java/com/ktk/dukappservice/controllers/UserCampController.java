@@ -4,6 +4,7 @@ import com.ktk.dukappservice.data.camps.Camp;
 import com.ktk.dukappservice.data.camps.CampService;
 import com.ktk.dukappservice.data.seasons.Season;
 import com.ktk.dukappservice.data.seasons.SeasonService;
+import com.ktk.dukappservice.data.usercamps.CampOverviewService;
 import com.ktk.dukappservice.data.usercamps.CampRegistrationImportService;
 import com.ktk.dukappservice.data.usercamps.UserCamp;
 import com.ktk.dukappservice.data.usercamps.UserCampService;
@@ -32,10 +33,12 @@ public class UserCampController {
     private final CampService campService;
     private final SeasonService seasonService;
     private final CampRegistrationImportService importService;
+    private final CampOverviewService overviewService;
 
     public UserCampController(UserCampService userCampService, UserService userService, UserCampMapper userCampMapper, CampService campService, SeasonService seasonService,
-                              CampRegistrationImportService importService) {
+                              CampRegistrationImportService importService, CampOverviewService overviewService) {
         this.importService = importService;
+        this.overviewService = overviewService;
         this.userCampService = userCampService;
         this.userService = userService;
         this.userCampMapper = userCampMapper;
@@ -84,6 +87,19 @@ public class UserCampController {
         }
 
         return ResponseEntity.status(200).body(userCampService.fetchByQuery(user.orElse(null), camp.orElse(null), season.orElse(null), participates).stream().map(userCampMapper::entityToDto));
+    }
+
+    /**
+     * The camps of this year and next year with the user's price and registration ({@link CampOverviewService});
+     * {@code userId} defaults to the caller. Their own, their spouse's, their children's, or anybody's with CAMP_MANAGE.
+     */
+    @GetMapping("/overview")
+    public ResponseEntity<?> getOverview(@AuthenticationPrincipal UserDetails userDetails,
+                                         @Nullable @RequestParam(value = "userId", required = false) Long userId) {
+        User currentUser = userService.getCurrentUser(userDetails);
+        User user = userId == null ? currentUser : userService.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "No user with id: " + userId));
+        return ResponseEntity.ok(overviewService.overview(currentUser, user));
     }
 
     @GetMapping("/{id}")

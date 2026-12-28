@@ -93,6 +93,17 @@ class UserCampRepositoryTest {
             assertThat(userCamps.existsByUserAndCamp(cili, summer)).isFalse();
             assertThat(userCamps.existsByCamp(later)).isTrue();
 
+            // A user's registrations of some seasons; a season's camps in date order
+            assertThat(userCamps.findByUserIdAndSeasonYears(anna.getId(), List.of(2050)))
+                    .extracting(uc -> uc.getCamp().getCampName()).containsExactlyInAnyOrder("Summer", "Easter");
+            assertThat(userCamps.findByUserIdAndSeasonYears(anna.getId(), List.of(2050, 2051))).hasSize(3);
+            assertThat(userCamps.findByUserIdAndSeasonYears(bela.getId(), List.of(2051))).isEmpty();
+            com.ktk.dukappservice.data.camps.CampRepository campRepository = repositories.getRepository(com.ktk.dukappservice.data.camps.CampRepository.class);
+            easter.setCampDate(LocalDate.of(2050, 4, 1));
+            em.merge(easter);
+            em.flush();
+            assertThat(campRepository.findBySeasonYear(2050)).extracting(Camp::getCampName).containsExactly("Easter", "Summer");
+
             assertThat(goals.findAllBySeasonYear(2050)).extracting(Goal::getGoal).containsExactly(10);
             assertThat(goals.existsByUserIdAndSeasonYear(anna.getId(), 2050)).isTrue();
             assertThat(goals.existsByUserIdAndSeasonYear(anna.getId(), 2051)).isFalse();
