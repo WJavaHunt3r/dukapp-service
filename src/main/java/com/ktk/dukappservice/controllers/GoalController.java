@@ -5,6 +5,7 @@ import com.ktk.dukappservice.data.goals.Goal;
 import com.ktk.dukappservice.data.rounds.Round;
 import com.ktk.dukappservice.data.rounds.RoundService;
 import org.springframework.web.server.ResponseStatusException;
+import com.ktk.dukappservice.data.goals.GoalExportService;
 import com.ktk.dukappservice.data.goals.GoalService;
 import com.ktk.dukappservice.data.paceuserround.PaceUserRoundService;
 import com.ktk.dukappservice.data.seasons.Season;
@@ -38,9 +39,11 @@ public class GoalController {
     private final UserStatusService userStatusService;
     private final CampGoalService campGoalService;
     private final RoundService roundService;
+    private final GoalExportService goalExportService;
 
     public GoalController(GoalService goalService, UserService userService, SeasonService seasonService, GoalMapper goalMapper, PaceUserRoundService userRoundService, UserStatusService userStatusService,
-                          CampGoalService campGoalService, RoundService roundService) {
+                          CampGoalService campGoalService, RoundService roundService, GoalExportService goalExportService) {
+        this.goalExportService = goalExportService;
         this.campGoalService = campGoalService;
         this.roundService = roundService;
         this.goalService = goalService;
@@ -112,6 +115,13 @@ public class GoalController {
         }
         userRoundService.calculateUserRoundStatus(entity.getUser());
         return ResponseEntity.status(200).body(goalMapper.entityToDto(entity));
+    }
+
+    /** The season's goals as MyShare's import file ({@link GoalExportService}). */
+    @GetMapping("/export")
+    @PreAuthorize("hasAuthority('GOAL_MANAGE')")
+    public ResponseEntity<?> exportGoals(@RequestParam("seasonYear") Integer seasonYear) {
+        return ResponseEntity.status(200).body(goalExportService.export(seasonYear));
     }
 
     /** What {@link #applyGoalsFromCamps} would do for a season's camp registrations; writes nothing. */

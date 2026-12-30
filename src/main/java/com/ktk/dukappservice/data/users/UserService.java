@@ -35,7 +35,7 @@ public class UserService extends BaseService<User, Long> {
     private Long baseChurch;
 
     /** MyShare ids given to people who register in the app count up from here (6 digits). */
-    static final long FIRST_APP_MYSHARE_ID = 100001L;
+    public static final long FIRST_APP_MYSHARE_ID = 100001L;
     static final long LAST_APP_MYSHARE_ID = 999999L;
 
     /**
