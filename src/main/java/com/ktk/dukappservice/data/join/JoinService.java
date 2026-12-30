@@ -31,8 +31,9 @@ import java.util.stream.Collectors;
 
 /**
  * The JOIN competition between U18 and UNG, month by month ({@link JoinRules} has the rules). The running month is
- * counted live from the round's {@code localOnTrack}; when it is over its result is stored once
- * ({@link #storeFinishedMonths}) and only an admin changes it afterwards.
+ * counted live from the round's {@code localOnTrack}. The group that is the first to reach its goal wins it
+ * ({@link #detectWinner}); when it is over its counts are stored once ({@link #storeFinishedMonths}), and only an
+ * admin changes winner and counts afterwards.
  */
 @Service
 public class JoinService {
@@ -85,19 +86,72 @@ public class JoinService {
         competitions.save(competition);
     }
 
-    /** Also for a month that is over: its winners are worked out again from the stored counts. */
+    /**
+     * One way: a green month stays green. In the running month it can make UNG the winner at once; for a month that is
+     * over it only completes the picture.
+     */
     @Transactional
     public void setSamvirk(int month, boolean green) {
         checkMonth(month);
+        JoinDto.State state = state(month, endOf(month, roundsByMonth().get(month), endDate()), now());
+        if (state == JoinDto.State.UPCOMING) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This month has not started yet.");
+        }
+        // U18 may have got there just before
+        detectWinner();
         JoinMonth row = rowForUpdate(month);
-        row.setSamvirkGreen(green);
-        row.decide();
+        if (row.isSamvirkGreen() == green) {
+            return;
+        }
+        if (!green) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Samvirk is green and can't go back to red.");
+        }
+        row.setSamvirkGreen(true);
+        months.saveAndFlush(row);
+        detectWinner();
+    }
+
+    /** Notes which group has reached its goal in the running month; the first one is its winner. */
+    @Transactional
+    public void detectWinner() {
+        LocalDateTime now = now();
+        LocalDate endDate = endDate();
+        if (now.toLocalDate().isBefore(JoinRules.START) || now.toLocalDate().isAfter(endDate)) {
+            return;
+        }
+        for (Map.Entry<Integer, Round> entry : roundsByMonth().entrySet()) {
+            int month = entry.getKey();
+            Round round = entry.getValue();
+            if (month > endDate.getMonthValue() || state(month, endOf(month, round, endDate), now) != JoinDto.State.RUNNING) {
+                continue;
+            }
+            JoinMonth row = rowForUpdate(month);
+            if (row.detect(count(competitors(), onTrackLive(round)), now)) {
+                months.saveAndFlush(row);
+            }
+        }
+    }
+
+    /** By hand: a tie, or a correction. A running month can't be given to nobody, nor decided before a group got there. */
+    @Transactional
+    public void setWinner(int month, JoinWinner winner) {
+        checkMonth(month);
+        if (winner == JoinWinner.TIE) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The winner must be U18, UNG or NOBODY.");
+        }
+        JoinMonth row = rowForUpdate(month);
+        boolean finished = !now().isBefore(endOf(month, roundsByMonth().get(month), endDate()));
+        if (!finished && (winner == JoinWinner.NOBODY || row.getWinner() == null || row.getWinner() == JoinWinner.NOBODY)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This month is not over yet.");
+        }
+        row.setWinner(winner);
+        row.setWinnerByAdmin(true);
         months.save(row);
     }
 
     /**
      * Counts a finished month again, on purpose: with everything booked in its round (and the rounds before it) up to
-     * now, so late payments count, but not the money of the months after it.
+     * now, so late payments count, but not the money of the months after it. The winner stays.
      */
     @Transactional
     public void recalculate(int month) {
@@ -122,7 +176,7 @@ public class JoinService {
         months.save(row);
     }
 
-    /** Stores the result of every month that is over and has none yet. Months without a round can't be measured. */
+    /** Stores the counts of every month that is over and has none yet; nobody won if no group had got there. Months without a round can't be measured. */
     @Transactional
     public void storeFinishedMonths() {
         LocalDateTime now = now();
@@ -166,24 +220,28 @@ public class JoinService {
         boolean samvirk = row != null && row.isSamvirkGreen();
         boolean finished = state == JoinDto.State.FINISHED;
         boolean stored = finished && hasResult(row, end);
+        JoinWinner winner = row == null || (!finished && row.getWinner() == JoinWinner.NOBODY) ? null : row.getWinner();
+        LocalDateTime u18Reached = row == null ? null : row.getU18ReachedAt();
+        LocalDateTime ungReached = row == null ? null : row.getUngReachedAt();
         JoinDto.Group u18 = null;
         JoinDto.Group ung = null;
         if (stored) {
-            u18 = group(row.getU18Count(), row.getU18OnTrack(), row.getU18Won());
-            ung = group(row.getUngCount(), row.getUngOnTrack(), row.getUngWon());
+            u18 = group(row.getU18Count(), row.getU18OnTrack(), winner == JoinWinner.U18, u18Reached);
+            ung = group(row.getUngCount(), row.getUngOnTrack(), winner == JoinWinner.UNG, ungReached);
         } else if (state == JoinDto.State.RUNNING || (finished && round != null)) {
             JoinCounts counts = count(competitors, round == null ? c -> false : onTrackLive(round));
-            u18 = group(counts.u18Count(), counts.u18OnTrack(), JoinRules.wins(JoinGroup.U18, counts.u18Count(), counts.u18OnTrack(), samvirk));
-            ung = group(counts.ungCount(), counts.ungOnTrack(), JoinRules.wins(JoinGroup.UNG, counts.ungCount(), counts.ungOnTrack(), samvirk));
+            u18 = group(counts.u18Count(), counts.u18OnTrack(), winner == JoinWinner.U18, u18Reached);
+            ung = group(counts.ungCount(), counts.ungOnTrack(), winner == JoinWinner.UNG, ungReached);
         }
         return new JoinDto.Month(month, state, samvirk, round == null ? null : localGoal(round),
                 stored || (round != null && state != JoinDto.State.UPCOMING), u18, ung,
+                winner, winner != null && row.isWinnerByAdmin(),
                 stored ? row.getStoredAt() : null, stored && row.isCorrected());
     }
 
-    private static JoinDto.Group group(int count, int onTrack, boolean won) {
+    private static JoinDto.Group group(int count, int onTrack, boolean won, LocalDateTime reachedAt) {
         return new JoinDto.Group(count, onTrack, JoinRules.percentage(count, onTrack), JoinRules.needed(count),
-                JoinRules.reached(count, onTrack), won);
+                JoinRules.reached(count, onTrack), won, reachedAt);
     }
 
     private static JoinDto.State state(int month, LocalDateTime end, LocalDateTime now) {

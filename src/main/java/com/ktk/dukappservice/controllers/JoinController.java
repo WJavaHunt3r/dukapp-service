@@ -5,6 +5,7 @@ import com.ktk.dukappservice.data.users.UserService;
 import com.ktk.dukappservice.dto.JoinAdminDto;
 import com.ktk.dukappservice.dto.JoinDto;
 import com.ktk.dukappservice.dto.JoinResultDto;
+import com.ktk.dukappservice.dto.JoinWinnerDto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
@@ -79,6 +80,13 @@ public class JoinController {
     @PreAuthorize("hasAuthority('SEASON_MANAGE')")
     public JoinAdminDto correct(@PathVariable int month, @Valid @RequestBody JoinResultDto result) {
         joinService.correct(month, result);
+        return joinService.getForAdmin();
+    }
+
+    @PutMapping("/admin/months/{month}/winner")
+    @PreAuthorize("hasAuthority('SEASON_MANAGE')")
+    public JoinAdminDto setWinner(@PathVariable int month, @Valid @RequestBody JoinWinnerDto request) {
+        joinService.setWinner(month, request.winner());
         return joinService.getForAdmin();
     }
 }

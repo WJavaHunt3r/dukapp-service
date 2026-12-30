@@ -41,8 +41,8 @@ public final class JoinRules {
         return count > 0 && onTrack * 100L >= (long) THRESHOLD_PERCENT * count;
     }
 
-    /** UNG also needs a green Samvirk. Both groups can win the same month, or neither. */
-    public static boolean wins(JoinGroup group, int count, int onTrack, boolean samvirkGreen) {
+    /** UNG also needs a green Samvirk. The group that gets here first wins the month ({@link JoinMonth#detect}). */
+    public static boolean meetsGoal(JoinGroup group, int count, int onTrack, boolean samvirkGreen) {
         return reached(count, onTrack) && (group == JoinGroup.U18 || samvirkGreen);
     }
 

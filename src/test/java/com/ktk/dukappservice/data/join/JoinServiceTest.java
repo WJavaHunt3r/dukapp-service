@@ -92,23 +92,190 @@ class JoinServiceTest {
             group(U18, 10, 9);
             group(UNG, 10, 9);
         });
+        run(service::detectWinner);
         JoinDto.Month month = month(1);
         assertThat(month.state()).isEqualTo(JoinDto.State.RUNNING);
         assertThat(month.localGoal()).isEqualTo(11.0);
-        assertThat(month.u18()).isEqualTo(new JoinDto.Group(10, 9, 90, 9, true, true));
+        assertThat(month.u18()).isEqualTo(new JoinDto.Group(10, 9, 90, 9, true, true, now));
+        assertThat(month.winner()).isEqualTo(JoinWinner.U18);
         // Samvirk starts red
         assertThat(month.samvirkGreen()).isFalse();
-        assertThat(month.ung()).isEqualTo(new JoinDto.Group(10, 9, 90, 9, true, false));
+        assertThat(month.ung()).isEqualTo(new JoinDto.Group(10, 9, 90, 9, true, false, null));
         assertThat(month.storedAt()).isNull();
 
-        run(() -> service.setSamvirk(1, true));
-        assertThat(month(1).ung().won()).isTrue();
-        assertThat(month(1).u18().won()).isTrue();
         // Per month: February is still red
         assertThat(month(2).samvirkGreen()).isFalse();
         assertThat(month(2).state()).isEqualTo(JoinDto.State.UPCOMING);
         assertThat(month(2).u18()).isNull();
         assertThat(get().months()).hasSize(6);
+    }
+
+    @Test
+    void u18WinsWhenItIsThereFirst() {
+        List<User> u18 = new ArrayList<>();
+        List<User> ung = new ArrayList<>();
+        run(() -> {
+            u18.addAll(group(U18, 10, 8));
+            ung.addAll(group(UNG, 10, 8));
+            service.setSamvirk(1, true);
+        });
+        run(service::detectWinner);
+        assertThat(month(1).winner()).isNull();
+
+        LocalDateTime first = now = LocalDateTime.of(2027, 1, 16, 9, 0);
+        onTrack(u18.get(9), true);
+        run(service::detectWinner);
+        assertThat(month(1).winner()).isEqualTo(JoinWinner.U18);
+
+        now = LocalDateTime.of(2027, 1, 16, 9, 1);
+        onTrack(ung.get(9), true);
+        run(service::detectWinner);
+        assertThat(month(1).winner()).isEqualTo(JoinWinner.U18);
+        assertThat(month(1).u18()).isEqualTo(new JoinDto.Group(10, 9, 90, 9, true, true, first));
+        assertThat(month(1).ung()).isEqualTo(new JoinDto.Group(10, 9, 90, 9, true, false, now));
+
+        now = LocalDateTime.of(2027, 2, 1, 0, 1);
+        run(service::storeFinishedMonths);
+        assertThat(month(1).winner()).isEqualTo(JoinWinner.U18);
+        assertThat(month(1).ung().won()).isFalse();
+    }
+
+    @Test
+    void ungWinsWhenItIsThereFirstWhicheverConditionComesLast() {
+        List<User> u18 = new ArrayList<>();
+        List<User> february = new ArrayList<>();
+        run(() -> {
+            u18.addAll(group(U18, 10, 8));
+            group(UNG, 10, 9);
+        });
+        run(service::detectWinner);
+        assertThat(month(1).winner()).isNull(); // 90 %, but red
+        run(() -> service.setSamvirk(1, true)); // decides at once
+        assertThat(month(1).winner()).isEqualTo(JoinWinner.UNG);
+        onTrack(u18.get(9), true);
+        run(service::detectWinner);
+        assertThat(month(1).winner()).isEqualTo(JoinWinner.UNG);
+
+        // February: green first, the payment last
+        run(() -> {
+            round(2, 22);
+            em.createQuery("SELECT u FROM User u ORDER BY u.id", User.class).getResultList().forEach(u -> {
+                row(u, em.createQuery("SELECT r FROM Round r WHERE r.roundNumber = 2", Round.class).getSingleResult(), false);
+                february.add(u);
+            });
+        });
+        now = LocalDateTime.of(2027, 2, 5, 12, 0);
+        run(() -> service.setSamvirk(2, true));
+        assertThat(month(2).winner()).isNull();
+        for (User user : february.subList(10, 19)) {
+            assertThat(month(2).winner()).isNull();
+            onTrack(user, true);
+            run(service::detectWinner);
+        }
+        assertThat(month(2).winner()).isEqualTo(JoinWinner.UNG);
+    }
+
+    @Test
+    void aGreenSamvirkAfterU18HasWonChangesNothingAndCantBeTakenBack() {
+        run(() -> {
+            group(U18, 10, 9);
+            group(UNG, 10, 10);
+        });
+        // Nobody had looked yet: U18 was there before the switch, so this is no tie
+        run(() -> service.setSamvirk(1, true));
+        assertThat(month(1).winner()).isEqualTo(JoinWinner.U18);
+        assertThat(month(1).ung().reachedAt()).isEqualTo(now);
+        assertThat(month(1).ung().won()).isFalse();
+
+        assertStatus(409, () -> service.setSamvirk(1, false));
+        assertThat(month(1).samvirkGreen()).isTrue();
+        assertStatus(409, () -> service.setSamvirk(2, true)); // not started
+        now = LocalDateTime.of(2027, 2, 5, 12, 0);
+        assertThat(month(2).samvirkGreen()).isFalse();
+        run(() -> service.setSamvirk(2, false)); // red already
+        assertStatus(409, () -> service.setSamvirk(1, false)); // nor when it is over
+    }
+
+    @Test
+    void theWinnerStaysWhenItDropsBelowNinetyPercent() {
+        List<User> u18 = new ArrayList<>();
+        run(() -> {
+            u18.addAll(group(U18, 10, 9));
+            group(UNG, 10, 8);
+            service.setSamvirk(1, true);
+        });
+        LocalDateTime first = now;
+        now = now.plusDays(1);
+        onTrack(u18.get(0), false);
+        run(service::detectWinner);
+        // The real figure, and still the winner
+        assertThat(month(1).u18()).isEqualTo(new JoinDto.Group(10, 8, 80, 9, false, true, first));
+        now = now.plusDays(1);
+        onTrack(u18.get(0), true);
+        run(service::detectWinner);
+        assertThat(month(1).u18().reachedAt()).isEqualTo(first);
+
+        onTrack(u18.get(0), false);
+        now = LocalDateTime.of(2027, 2, 1, 0, 1);
+        run(service::storeFinishedMonths);
+        assertThat(month(1).u18().percentage()).isEqualTo(80);
+        assertThat(month(1).winner()).isEqualTo(JoinWinner.U18);
+    }
+
+    @Test
+    void bothAtOnceIsATieForTheAdmin() {
+        List<User> last = new ArrayList<>();
+        run(() -> {
+            last.add(group(U18, 10, 8).get(9));
+            last.add(group(UNG, 10, 8).get(9));
+            service.setSamvirk(1, true);
+        });
+        assertStatus(409, () -> service.setWinner(1, JoinWinner.U18)); // nobody is there yet
+        last.forEach(u -> onTrack(u, true)); // one recalculation
+        run(service::detectWinner);
+        assertThat(month(1).winner()).isEqualTo(JoinWinner.TIE);
+        assertThat(month(1).u18().won()).isFalse();
+        assertThat(month(1).ung().won()).isFalse();
+
+        assertStatus(409, () -> service.setWinner(1, JoinWinner.NOBODY)); // still running
+        run(() -> service.setWinner(1, JoinWinner.UNG));
+        run(service::detectWinner);
+        assertThat(month(1).winner()).isEqualTo(JoinWinner.UNG);
+        assertThat(month(1).winnerByAdmin()).isTrue();
+        now = LocalDateTime.of(2027, 2, 1, 0, 1);
+        run(service::storeFinishedMonths);
+        assertThat(month(1).winner()).isEqualTo(JoinWinner.UNG);
+    }
+
+    @Test
+    void anUndecidedTieOutlivesTheMonth() {
+        run(() -> {
+            group(U18, 1, 0);
+            group(UNG, 1, 0);
+            service.setSamvirk(1, true);
+        });
+        run(() -> em.createQuery("UPDATE PaceUserRound p SET p.localOnTrack = true").executeUpdate());
+        run(service::detectWinner);
+        now = LocalDateTime.of(2027, 2, 1, 0, 1);
+        run(service::storeFinishedMonths);
+        assertThat(month(1).winner()).isEqualTo(JoinWinner.TIE);
+        run(() -> service.setWinner(1, JoinWinner.U18));
+        assertThat(month(1).winner()).isEqualTo(JoinWinner.U18);
+    }
+
+    @Test
+    void nobodyWinsWhenNeitherGotThereAndLateBookingsDontChangeThat() {
+        run(() -> {
+            group(U18, 10, 8);
+            group(UNG, 10, 10); // but red
+        });
+        run(service::detectWinner);
+        now = LocalDateTime.of(2027, 2, 1, 0, 1);
+        run(service::storeFinishedMonths);
+        run(() -> em.createQuery("UPDATE PaceUserRound p SET p.localOnTrack = true").executeUpdate());
+        run(service::detectWinner);
+        assertThat(month(1).winner()).isEqualTo(JoinWinner.NOBODY);
+        assertThat(month(1).u18().reachedAt()).isNull();
     }
 
     @Test
@@ -124,8 +291,8 @@ class JoinServiceTest {
             person(LocalDate.of(1980, 1, 1), church, 100_000, true);
             person(LocalDate.of(2016, 1, 1), church, 100_000, true);
         });
-        assertThat(month(1).u18()).isEqualTo(new JoinDto.Group(1, 1, 100, 1, true, true));
-        assertThat(month(1).ung()).isEqualTo(new JoinDto.Group(1, 0, 0, 1, false, false));
+        assertThat(month(1).u18()).isEqualTo(new JoinDto.Group(1, 1, 100, 1, true, false, null)); // not looked for a winner yet
+        assertThat(month(1).ung()).isEqualTo(new JoinDto.Group(1, 0, 0, 1, false, false, null));
         var admin = tx.execute(t -> service.getForAdmin());
         assertThat(admin.withoutBirthDate()).isEqualTo(1);
         assertThat(admin.otherAges()).isEqualTo(2);
@@ -138,13 +305,13 @@ class JoinServiceTest {
         assertThat(get().months()).allSatisfy(m -> assertThat(m.state()).isEqualTo(JoinDto.State.UPCOMING));
 
         now = LocalDateTime.of(2027, 1, 5, 12, 0);
-        assertThat(month(1).u18()).isEqualTo(new JoinDto.Group(0, 0, 0, 0, false, false));
+        assertThat(month(1).u18()).isEqualTo(new JoinDto.Group(0, 0, 0, 0, false, false, null));
 
         // February has no round
         now = LocalDateTime.of(2027, 2, 5, 12, 0);
         run(() -> person(U18, church, 100_000, true));
         assertThat(month(2).measured()).isFalse();
-        assertThat(month(2).u18()).isEqualTo(new JoinDto.Group(1, 0, 0, 1, false, false));
+        assertThat(month(2).u18()).isEqualTo(new JoinDto.Group(1, 0, 0, 1, false, false, null));
         now = LocalDateTime.of(2027, 3, 5, 12, 0);
         run(service::storeFinishedMonths);
         assertThat(month(2).state()).isEqualTo(JoinDto.State.FINISHED);
@@ -167,7 +334,7 @@ class JoinServiceTest {
         JoinDto.Month stored = month(1);
         assertThat(stored.state()).isEqualTo(JoinDto.State.FINISHED);
         assertThat(stored.storedAt()).isEqualTo(now);
-        assertThat(stored.u18()).isEqualTo(new JoinDto.Group(10, 8, 80, 9, false, false));
+        assertThat(stored.u18()).isEqualTo(new JoinDto.Group(10, 8, 80, 9, false, false, null));
         assertThat(stored.ung().won()).isFalse(); // red: neither won
 
         // The rows are recalculated with February's money, somebody new gets a goal
@@ -179,8 +346,12 @@ class JoinServiceTest {
         run(service::storeFinishedMonths);
         assertThat(month(1)).isEqualTo(stored);
 
-        // The Samvirk of a finished month decides on the stored counts
+        // Neither does the Samvirk make a winner once the month is over; the admin does
         run(() -> service.setSamvirk(1, true));
+        assertThat(month(1).winner()).isEqualTo(JoinWinner.NOBODY);
+        run(() -> service.setWinner(1, JoinWinner.UNG));
+        assertThat(month(1).winner()).isEqualTo(JoinWinner.UNG);
+        assertThat(month(1).winnerByAdmin()).isTrue();
         assertThat(month(1).ung().won()).isTrue();
         assertThat(month(1).ung().onTrack()).isEqualTo(10);
         assertThat(month(1).u18()).isEqualTo(stored.u18());
@@ -205,6 +376,7 @@ class JoinServiceTest {
         now = LocalDateTime.of(2027, 2, 10, 12, 0);
         run(() -> service.recalculate(1));
         assertThat(month(1).u18().onTrack()).isEqualTo(1);
+        assertThat(month(1).winner()).isEqualTo(JoinWinner.NOBODY);
     }
 
     @Test
@@ -238,10 +410,15 @@ class JoinServiceTest {
         assertStatus(400, () -> service.correct(1, new JoinResultDto(10, 11, 0, 0)));
         run(() -> service.correct(1, new JoinResultDto(10, 9, 5, 5)));
         assertThat(month(1).corrected()).isTrue();
-        assertThat(month(1).u18().won()).isTrue();
-        assertThat(month(1).ung().won()).isFalse();
         run(service::storeFinishedMonths);
         assertThat(month(1).u18().onTrack()).isEqualTo(9);
+        // The counts don't choose the winner
+        assertThat(month(1).winner()).isEqualTo(JoinWinner.NOBODY);
+        assertStatus(400, () -> service.setWinner(1, JoinWinner.TIE));
+        run(() -> service.setWinner(1, JoinWinner.U18));
+        assertThat(month(1).u18().won()).isTrue();
+        run(() -> service.setWinner(1, JoinWinner.NOBODY));
+        assertThat(month(1).u18().won()).isFalse();
     }
 
     @Test
@@ -258,7 +435,11 @@ class JoinServiceTest {
         assertThat(month(6).storedAt()).isEqualTo(now);
 
         // Moved on: June goes on, and is stored again when it is really over
+        assertThat(month(6).winner()).isEqualTo(JoinWinner.NOBODY);
         run(() -> service.setEndDate(LocalDate.of(2027, 7, 31)));
+        assertThat(month(6).winner()).isNull();
+        run(service::detectWinner);
+        assertThat(month(6).winner()).isEqualTo(JoinWinner.U18);
         assertThat(get().months()).hasSize(7);
         assertThat(month(6).state()).isEqualTo(JoinDto.State.RUNNING);
         assertThat(month(6).storedAt()).isNull();
@@ -314,13 +495,22 @@ class JoinServiceTest {
             em.persist(g);
         }
         for (Round round : em.createQuery("SELECT r FROM Round r", Round.class).getResultList()) {
-            PaceUserRound row = new PaceUserRound();
-            row.setRound(round);
-            row.setUser(user);
-            row.setLocalOnTrack(onTrack);
-            em.persist(row);
+            row(user, round, onTrack);
         }
         return user;
+    }
+
+    private void row(User user, Round round, boolean onTrack) {
+        PaceUserRound row = new PaceUserRound();
+        row.setRound(round);
+        row.setUser(user);
+        row.setLocalOnTrack(onTrack);
+        em.persist(row);
+    }
+
+    private void onTrack(User user, boolean onTrack) {
+        run(() -> em.createQuery("UPDATE PaceUserRound p SET p.localOnTrack = ?1 WHERE p.user.id = ?2")
+                .setParameter(1, onTrack).setParameter(2, user.getId()).executeUpdate());
     }
 
     private void credit(User user, Round round, int credit) {

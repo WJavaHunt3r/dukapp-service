@@ -1,5 +1,7 @@
 package com.ktk.dukappservice.dto;
 
+import com.ktk.dukappservice.data.join.JoinWinner;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -19,19 +21,23 @@ public record JoinDto(int seasonYear, LocalDate startDate, LocalDate endDate, in
      * @param localGoal the round's local goal in percent, null without a round
      * @param u18       null for an upcoming month, and for a finished one without a result
      * @param measured  false while there are no on-track figures (no round for the month)
+     * @param winner        null while it is not decided; TIE = both at once, an admin still has to decide
+     * @param winnerByAdmin an admin set the winner
      * @param storedAt  when the finished month's result was stored, null = not stored
      * @param corrected the stored counts were typed in by an admin
      */
     public record Month(int month, State state, boolean samvirkGreen, Double localGoal, boolean measured,
-                        Group u18, Group ung, LocalDateTime storedAt, boolean corrected) {
+                        Group u18, Group ung, JoinWinner winner, boolean winnerByAdmin, LocalDateTime storedAt, boolean corrected) {
     }
 
     /**
      * @param percentage whole percent, rounded down
      * @param needed     how many have to be on track to reach the threshold
-     * @param reached    the threshold is reached
-     * @param won        all conditions are met: the month is won, or in a running month would be as it stands
+     * @param reached    the threshold is reached at the moment
+     * @param won        the group is the month's winner, also while the month still runs
+     * @param reachedAt  when the group first met all its conditions
      */
-    public record Group(int count, int onTrack, int percentage, int needed, boolean reached, boolean won) {
+    public record Group(int count, int onTrack, int percentage, int needed, boolean reached, boolean won,
+                        LocalDateTime reachedAt) {
     }
 }

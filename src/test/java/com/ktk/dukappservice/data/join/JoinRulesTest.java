@@ -47,13 +47,13 @@ class JoinRulesTest {
         assertThat(JoinRules.reached(count, onTrack)).isEqualTo(reached);
         assertThat(JoinRules.percentage(count, onTrack)).isEqualTo(percentage);
         assertThat(JoinRules.needed(count)).isEqualTo(needed);
-        assertThat(JoinRules.wins(JoinGroup.U18, count, onTrack, false)).isEqualTo(reached);
+        assertThat(JoinRules.meetsGoal(JoinGroup.U18, count, onTrack, false)).isEqualTo(reached);
     }
 
     @Test
     void ungAlsoNeedsAGreenSamvirk() {
-        assertThat(JoinRules.wins(JoinGroup.UNG, 10, 10, false)).isFalse();
-        assertThat(JoinRules.wins(JoinGroup.UNG, 10, 9, true)).isTrue();
-        assertThat(JoinRules.wins(JoinGroup.UNG, 10, 8, true)).isFalse();
+        assertThat(JoinRules.meetsGoal(JoinGroup.UNG, 10, 10, false)).isFalse();
+        assertThat(JoinRules.meetsGoal(JoinGroup.UNG, 10, 9, true)).isTrue();
+        assertThat(JoinRules.meetsGoal(JoinGroup.UNG, 10, 8, true)).isFalse();
     }
 }
