@@ -20,8 +20,8 @@ public final class JoinRules {
 
     /** UNG: up to 29, also those who turn 30 during 2027 ... */
     public static final LocalDate UNG_FIRST_BIRTH_DATE = LocalDate.of(1997, 1, 1);
-    /** ... and from 18, also those who only turn 18 in the first half of 2027. */
-    public static final LocalDate UNG_LAST_BIRTH_DATE = LocalDate.of(2009, 6, 30);
+    /** ... and from 18, turned before 2027: those who turn 18 during 2027 stay in U18 all year. */
+    public static final LocalDate UNG_LAST_BIRTH_DATE = LocalDate.of(2008, 12, 31);
     /** U18: everyone younger who is at least 13 by 30 June 2027. */
     public static final LocalDate U18_LAST_BIRTH_DATE = LocalDate.of(2014, 6, 30);
 

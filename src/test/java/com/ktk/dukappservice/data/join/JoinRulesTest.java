@@ -15,9 +15,9 @@ class JoinRulesTest {
             "1996-12-31, ",     // already 30 when it starts
             "1997-01-01, UNG",  // turns 30 on the first day
             "1997-12-31, UNG",  // turns 30 on the last day of 2027
-            "2009-01-01, UNG",  // 18 on the first day
-            "2009-06-30, UNG",  // 18 on the last day of the first half
-            "2009-07-01, U18",  // 18 a day later
+            "2008-12-31, UNG",  // 18 the day before it starts
+            "2009-01-01, U18",  // turns 18 on the first day
+            "2009-12-31, U18",  // turns 18 on the last day of 2027
             "2014-06-30, U18",  // 13 on 30 June 2027
             "2014-07-01, ",     // a day too young
     })
